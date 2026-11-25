@@ -11,7 +11,7 @@
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
             <xpath expr="//field[@name='origin']" position="after">
-                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state in ('done', 'cancel')"/>
             </xpath>
         </field>
@@ -40,7 +40,7 @@
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
             <xpath expr="//field[@name='origin']" position="after">
-                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state == 'done'"/>
             </xpath>
         </field>
@@ -65,7 +65,7 @@
         <field name="inherit_id" ref="stock.view_stock_quant_tree_inventory_editable"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='inventory_date']" position="after">
-                <field name="jin_backdate" optional="show"
+                <field name="jin_backdate" widget="jin_backdate" optional="show"
                        groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
             </xpath>
         </field>

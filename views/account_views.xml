@@ -11,7 +11,7 @@
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
             <xpath expr="//group[@id='header_right_group']" position="inside">
-                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state != 'draft'"/>
             </xpath>
         </field>
@@ -52,7 +52,7 @@
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
             <xpath expr="//field[@name='date']" position="after">
-                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state != 'draft'"/>
             </xpath>
         </field>

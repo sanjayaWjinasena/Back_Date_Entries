@@ -12,7 +12,7 @@
             </xpath>
             <!-- Right under Expiration: the end of order_details is misaligned by Studio fields -->
             <xpath expr="//group[@name='order_details']/field[@name='validity_date']" position="after">
-                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state not in ('draft', 'sent')"/>
             </xpath>
         </field>
@@ -41,7 +41,7 @@
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
             <xpath expr="//field[@name='partner_ref']" position="after">
-                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state not in ('draft', 'sent', 'to approve')"/>
             </xpath>
         </field>
