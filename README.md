@@ -1,0 +1,50 @@
+# Jinasena Back Date Entries
+
+An Odoo 17 module for loading **opening balances with their real past dates**.
+
+Odoo stamps the current date and time when you confirm an order, validate a transfer, finish a
+manufacturing order or apply an inventory count. With this module, a user in the **Back Date
+Entries** group sets **Backdate To** on the record before confirming it. The module then:
+
+- puts that date on the business dates, the stock moves and move lines, the stock valuation
+  layers, the valuation journal entries and the record's **created date**;
+- marks the record **Backdated**: a ribbon on the form, a search filter and a chatter note with
+  who backdated it and when it was really entered;
+- **renumbers** the records that come after it in the same sequence, so numbers follow the dates.
+
+## Covered documents
+
+| Document | Backdated when you… | Dates set |
+|---|---|---|
+| Journal entries, invoices, bills, payments | Post | Accounting date, invoice date, created date |
+| Sales orders | Confirm | Order date, created date; open deliveries and new invoices inherit the date |
+| Purchase orders | Confirm | Order and confirmation date, created date; receipts and bills inherit it |
+| Transfers (receipts, deliveries, internal) | Validate | Effective date, move and move line dates, valuation layer and its journal entry |
+| Inventory adjustments (Physical Inventory) | Apply | The inventory moves and their valuation |
+| Scrap | Validate | Date, moves and valuation |
+| Manufacturing orders | Produce all / Mark as done | Start and end dates, component and finished moves, valuation |
+| Repairs | End repair | Created date, moves and valuation |
+
+## Renumbering
+After a backdated record is done, the module takes the records that share its number prefix
+(for example `INV/2026/`, `S0`, `WH/IN/`) from the backdated date onwards and puts them back in
+date order.
+
+- **Journal entries** use Odoo's own Resequence tool. Journals locked with a hash, such as DESP
+  on Clear-DB, and locked periods are skipped, and a chatter note says so.
+- **Other documents** swap the numbers they already have, so no new numbers are used and no
+  gaps appear. Exact copies of a changed number in Source Document fields (deliveries, invoices,
+  purchase and manufacturing orders) follow it.
+- Each renumbered record gets a "Renumbered from X to Y" note.
+
+Renumbering changes numbers on documents that may already have been printed or emailed. Use
+backdating for the opening-balance load only.
+
+## Access
+Give the **Back Date Entries** group (Settings › Users › Extra Rights) only to the people loading
+opening balances. Nobody is in it after install.
+
+## Branches
+- Work on `upgrade-testing`, then open a PR into `main`.
+- Bump the version for every change.
+- This repo is local only for now. Nothing is pushed until the freeze on JinStage is lifted.
