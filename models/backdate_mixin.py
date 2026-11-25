@@ -7,6 +7,7 @@ from odoo.exceptions import ValidationError
 
 GROUP = 'Jinasena_Back_Date_Entries.group_back_date_entries'
 CTX_KEY = 'jin_backdate'
+CTX_REF = 'jin_backdate_ref'
 SRI_LANKA = pytz.timezone('Asia/Colombo')
 
 
@@ -41,6 +42,10 @@ class BackdateMixin(models.AbstractModel):
         help='Set a past date before confirming, posting or validating. That date becomes the '
              'document date, the stock and valuation date and the created date, and the '
              'record is marked Backdated.')
+    jin_backdate_ref = fields.Char(
+        string='Backdate Reference', copy=False, index='trigram',
+        help='Reference or sequence number of this transaction in the old ERP. Required when '
+             'Backdate To is set.')
     jin_backdated = fields.Boolean(string='Backdated', copy=False, readonly=True, index=True)
     jin_backdate_user_id = fields.Many2one('res.users', string='Backdated By', copy=False, readonly=True)
     jin_backdate_entered_on = fields.Datetime(
@@ -63,11 +68,15 @@ class BackdateMixin(models.AbstractModel):
         entered = self.jin_backdate_entered_on or self.create_date or fields.Datetime.now()
         return fields.Date.context_today(self, timestamp=entered)
 
-    @api.constrains('jin_backdate')
+    @api.constrains('jin_backdate', 'jin_backdate_ref')
     def _jin_check_backdate(self):
         for record in self.sudo():
             if not record.jin_backdate:
                 continue
+            if not (record.jin_backdate_ref or '').strip():
+                raise ValidationError(_(
+                    'Backdate Reference is required when Backdate To is set: enter the old ERP '
+                    'reference or sequence number of this transaction.'))
             earliest = (record.company_id or self.env.company).jin_backdate_from
             day_in_sri_lanka = pytz.utc.localize(record.jin_backdate).astimezone(SRI_LANKA).date()
             if earliest and day_in_sri_lanka < earliest:
@@ -153,4 +162,6 @@ class BackdateMixin(models.AbstractModel):
         """Hand the backdate down to documents created from this one (deliveries, bills)."""
         todo = records.filtered(lambda r: not r.sudo().jin_backdate)
         if todo and value:
-            todo.sudo().write({'jin_backdate': value})
+            # The reference goes along, so documents created automatically never ask for one.
+            todo.sudo().write({'jin_backdate': value,
+                               'jin_backdate_ref': self.sudo().jin_backdate_ref})

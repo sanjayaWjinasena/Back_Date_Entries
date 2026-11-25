@@ -15,6 +15,8 @@
                 <field name="jin_backdate_from" invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state not in ('draft', 'sent')"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate" readonly="state not in ('draft', 'sent')"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
             </xpath>
         </field>
@@ -26,6 +28,7 @@
         <field name="inherit_id" ref="sale.view_sales_order_filter"/>
         <field name="arch" type="xml">
             <xpath expr="//search" position="inside">
+                <field name="jin_backdate_ref"/>
                 <separator/>
                 <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
             </xpath>
@@ -46,6 +49,8 @@
                 <field name="jin_backdate_from" invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state not in ('draft', 'sent', 'to approve')"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate" readonly="state not in ('draft', 'sent', 'to approve')"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
             </xpath>
         </field>
@@ -57,6 +62,7 @@
         <field name="inherit_id" ref="purchase.purchase_order_view_search"/>
         <field name="arch" type="xml">
             <xpath expr="//search" position="inside">
+                <field name="jin_backdate_ref"/>
                 <separator/>
                 <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
             </xpath>
@@ -69,6 +75,7 @@
         <field name="inherit_id" ref="purchase.view_purchase_order_filter"/>
         <field name="arch" type="xml">
             <xpath expr="//search" position="inside">
+                <field name="jin_backdate_ref"/>
                 <separator/>
                 <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
             </xpath>

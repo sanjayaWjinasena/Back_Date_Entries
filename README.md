@@ -35,6 +35,14 @@ Entries** group sets **Backdate To** on the record before confirming it. The mod
 - **Scrap and inventory counts:** when validated / applied.
 - **Backdated From** (read-only, next to Backdate To) keeps the date the record was actually
   created.
+- **Backdate Reference** (text) is required whenever Backdate To is set: the old ERP reference /
+  sequence number. Deliveries, receipts and invoices created automatically from a backdated
+  order inherit the order's backdate and reference, so they never ask for it. Inventory counts
+  pass it on to their stock moves. Every search view can search by it.
+
+## Completed transactions win
+A backdated transaction is refused when it would take stock that an already completed
+transaction (backdated or not) relied on. The completed transaction is never changed.
 
 ## Allowed dates
 - **Latest:** the day before the record was really entered (yesterday for new records).

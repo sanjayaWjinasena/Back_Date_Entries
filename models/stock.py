@@ -4,13 +4,22 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import float_compare
 
-from .backdate_mixin import CTX_KEY, ctx_backdate, set_create_date, to_ctx
+from .backdate_mixin import CTX_KEY, CTX_REF, ctx_backdate, set_create_date, to_ctx
 
 
 class StockMove(models.Model):
     _inherit = 'stock.move'
 
     jin_backdated = fields.Boolean(string='Backdated', copy=False, readonly=True, index=True)
+    jin_backdate_ref = fields.Char(string='Backdate Reference', copy=False, readonly=True)
+
+    def _jin_source_document(self):
+        """The backdated document this move belongs to (transfer, scrap, MO, repair)."""
+        self.ensure_one()
+        for fname in ('picking_id', 'scrap_id', 'raw_material_production_id', 'production_id', 'repair_id'):
+            if fname in self._fields and self[fname]:
+                return self[fname]
+        return False
 
     def _action_done(self, cancel_backorder=False):
         value = ctx_backdate(self.env)
@@ -24,6 +33,13 @@ class StockMove(models.Model):
         done = moves.filtered(lambda m: m.state == 'done')
         if done:
             done.write({'date': value, 'jin_backdated': True})
+            ctx_ref = self.env.context.get(CTX_REF)
+            for move in done:
+                source = move._jin_source_document()
+                ref = (source and 'jin_backdate_ref' in source._fields
+                       and source.sudo().jin_backdate_ref) or ctx_ref
+                if ref:
+                    move.jin_backdate_ref = ref
             done.move_line_ids.write({'date': value})
             set_create_date(done, value)
             set_create_date(done.move_line_ids, value)
@@ -139,16 +155,22 @@ class StockQuant(models.Model):
 
     @api.model
     def _get_inventory_fields_write(self):
-        return super()._get_inventory_fields_write() + ['jin_backdate']
+        return super()._get_inventory_fields_write() + ['jin_backdate', 'jin_backdate_ref']
 
     def _apply_inventory(self):
         plain, groups = self._jin_group_by_backdate()
         if plain:
             super(StockQuant, plain)._apply_inventory()
         for value, quants in groups.items():
-            super(StockQuant, quants.with_context(**{CTX_KEY: to_ctx(value)}))._apply_inventory()
+            by_ref = defaultdict(self.browse)
+            for quant in quants:
+                by_ref[quant.sudo().jin_backdate_ref] |= quant
+            for ref, same_ref in by_ref.items():
+                # The reference ends up on the inventory moves (the count itself is reset).
+                super(StockQuant, same_ref.with_context(**{CTX_KEY: to_ctx(value), CTX_REF: ref})
+                      )._apply_inventory()
             # Like accounting_date, the backdate is for this count only.
-            quants.sudo().write({'jin_backdate': False})
+            quants.sudo().write({'jin_backdate': False, 'jin_backdate_ref': False})
 
 
 class StockScrap(models.Model):

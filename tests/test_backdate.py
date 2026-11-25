@@ -25,7 +25,7 @@ class TestBackdate(AccountTestInvoicingCommon):
         move = self.init_invoice('out_invoice', partner=self.partner_a, invoice_date=invoice_date,
                                  amounts=[100.0])
         if backdate:
-            move.jin_backdate = backdate
+            move.write({'jin_backdate': backdate, 'jin_backdate_ref': 'OLD-INV'})
         move.action_post()
         return move
 
@@ -50,7 +50,7 @@ class TestBackdate(AccountTestInvoicingCommon):
             'picking_type_id': receipt_type.id,
             'location_id': self.env.ref('stock.stock_location_suppliers').id,
             'location_dest_id': self.stock_location.id,
-            'jin_backdate': backdate,
+            'jin_backdate': backdate, 'jin_backdate_ref': 'OLD-GRN',
             'move_ids': [(0, 0, {
                 'name': 'BD receipt', 'product_id': self.product_stock.id,
                 'product_uom_qty': 5, 'product_uom': self.product_stock.uom_id.id,
@@ -82,7 +82,7 @@ class TestBackdate(AccountTestInvoicingCommon):
                 'order_line': [(0, 0, {'product_id': self.product_stock.id, 'product_uom_qty': 1})],
             }
             if backdate:
-                vals['jin_backdate'] = backdate
+                vals.update(jin_backdate=backdate, jin_backdate_ref='OLD-SO')
             return self.env['sale.order'].create(vals)
 
         first, second = order(), order()
@@ -136,7 +136,7 @@ class TestBackdate(AccountTestInvoicingCommon):
         src, dest = (outside, self.stock_location) if code == 'incoming' else (self.stock_location, outside)
         picking = self.env['stock.picking'].create({
             'picking_type_id': picking_type.id, 'location_id': src.id,
-            'location_dest_id': dest.id, 'jin_backdate': backdate,
+            'location_dest_id': dest.id, 'jin_backdate': backdate, 'jin_backdate_ref': 'OLD-%s' % code,
             'move_ids': [(0, 0, {
                 'name': 'BD %s' % code, 'product_id': self.product_stock.id,
                 'product_uom_qty': qty, 'product_uom': self.product_stock.uom_id.id,
@@ -157,7 +157,8 @@ class TestBackdate(AccountTestInvoicingCommon):
         quote = self.env['sale.order'].create({'partner_id': self.partner_a.id})
         names = (first.name, later.name, quote.name)
         real_created = quote.create_date
-        quote.jin_backdate = datetime(2026, 8, 20, 6, 0)       # draft, not confirmed
+        quote.write({'jin_backdate': datetime(2026, 8, 20, 6, 0),   # draft, not confirmed
+                     'jin_backdate_ref': 'OLD-Q-0038'})
         self.assertTrue(quote.jin_backdated)
         self.assertEqual(quote.create_date, datetime(2026, 8, 20, 6, 0))
         self.assertEqual(quote.date_order, datetime(2026, 8, 20, 6, 0))
@@ -181,10 +182,24 @@ class TestBackdate(AccountTestInvoicingCommon):
         picking = self._backdated_transfer('outgoing', 4, datetime(2026, 4, 10, 6, 0))
         self.assertEqual(picking.state, 'done')
 
+    # Backdate Reference is mandatory when Backdate To is set
+    def test_backdate_reference_required(self):
+        so = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        with self.assertRaisesRegex(ValidationError, 'Backdate Reference is required'):
+            with self.env.cr.savepoint():
+                so.write({'jin_backdate': datetime(2026, 9, 1, 6, 0)})
+        so.write({'jin_backdate': datetime(2026, 9, 1, 6, 0), 'jin_backdate_ref': 'DMS/SO/1234'})
+        self.assertTrue(so.jin_backdated)
+        # the delivery created on confirmation inherits backdate and reference
+        so.order_line = [(0, 0, {'product_id': self.product_stock.id, 'product_uom_qty': 1})]
+        so.action_confirm()
+        self.assertEqual(so.picking_ids.sudo().jin_backdate_ref, 'DMS/SO/1234')
+
     # nothing before the company's "Backdating Allowed From" date, in Sri Lanka time
     def test_earliest_backdate_sri_lanka_time(self):
         self.env.company.jin_backdate_from = date(2026, 8, 1)
-        so = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        so = self.env['sale.order'].create({'partner_id': self.partner_a.id,
+                                            'jin_backdate_ref': 'OLD-SO'})
         with self.assertRaises(ValidationError):
             with self.env.cr.savepoint():
                 # 31/07 17:00 UTC = 31/07 22:30 in Colombo: still July
@@ -197,7 +212,8 @@ class TestBackdate(AccountTestInvoicingCommon):
 
     # only dates before the day the record was entered are allowed (yesterday at the latest)
     def test_backdate_must_be_before_entry_day(self):
-        so = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        so = self.env['sale.order'].create({'partner_id': self.partner_a.id,
+                                            'jin_backdate_ref': 'OLD-SO'})
         for value in (fields.Datetime.now(), fields.Datetime.add(fields.Datetime.now(), days=2)):
             with self.assertRaises(ValidationError):
                 with self.env.cr.savepoint():

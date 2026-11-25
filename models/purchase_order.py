@@ -48,5 +48,6 @@ class PurchaseOrder(models.Model):
         value = self._jin_backdate_value()
         if value and self.env.user.has_group(GROUP):
             vals['jin_backdate'] = value
+            vals['jin_backdate_ref'] = self.sudo().jin_backdate_ref
         return vals
 
