@@ -3,7 +3,6 @@ import logging
 import re
 
 from odoo import _, api, models
-from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -32,7 +31,22 @@ class BackdateResequence(models.AbstractModel):
     # ------------------------------------------------------------------ accounting
     @api.model
     def _jin_resequence_moves(self, moves):
-        """Renumber posted journal entries with Odoo's own Resequence tool."""
+        """Renumber posted journal entries into date order. Never blocks the posting."""
+        try:
+            with self.env.cr.savepoint():
+                self._jin_resequence_moves_inner(moves)
+        except Exception as error:  # noqa: BLE001 - renumbering must not stop a posting/validation
+            _logger.exception('Back Date Entries: journal renumbering failed')
+            self._jin_note(moves.sudo(), _('Numbers were not reordered: %s', error))
+
+    @api.model
+    def _jin_resequence_moves_inner(self, moves):
+        """Give the existing numbers of the series back out in date order.
+
+        Same steps as Odoo's Resequence wizard (temporary "/" names, flush, final names),
+        done directly: creating the wizard from code left its required First New Sequence
+        empty and broke transfer validation.
+        """
         Move = self.env['account.move'].sudo()
         moves = moves.sudo().filtered(lambda m: m.state == 'posted' and m.sequence_prefix)
         done = set()
@@ -58,20 +72,36 @@ class BackdateResequence(models.AbstractModel):
             if by_number.ids == by_date.ids:
                 continue
             old_names = {m.id: m.name for m in pool}
+            names = by_number.mapped('name')
+            new_names = {m.id: n for m, n in zip(by_date, names) if m.name != n}
+            changed = pool.filtered(lambda m: m.id in new_names)
             try:
                 with self.env.cr.savepoint():
-                    wizard = self.env['account.resequence.wizard'].sudo().with_context(
-                        active_model='account.move', active_ids=pool.ids,
-                    ).create({'ordering': 'date'})
-                    wizard.resequence()
-            except (UserError, ValidationError) as error:
-                self._jin_note(group, _('Not renumbered: %s', error.args[0] if error.args else error))
+                    changed.name = '/'
+                    changed.flush_recordset(['name'])
+                    for move in changed:
+                        move.name = new_names[move.id]
+                    changed.flush_recordset()
+            except Exception as error:  # noqa: BLE001
+                self._jin_note(group, _('Numbers were not reordered: %s', error))
                 continue
-            self._jin_note_renames(pool, old_names)
+            self._jin_note_renames(changed, old_names)
 
     # ------------------------------------------------------------------ other documents
     @api.model
     def _jin_reshuffle(self, records, date_of, scope_fields=('company_id',), origin_targets=()):
+        """Renumber into date order. Never blocks the save / confirmation / validation."""
+        if not records:
+            return
+        try:
+            with self.env.cr.savepoint():
+                self._jin_reshuffle_inner(records, date_of, scope_fields, origin_targets)
+        except Exception as error:  # noqa: BLE001 - renumbering must not stop the operation
+            _logger.exception('Back Date Entries: renumbering %s failed', records._name)
+            self._jin_note(records.sudo(), _('Numbers were not reordered: %s', error))
+
+    @api.model
+    def _jin_reshuffle_inner(self, records, date_of, scope_fields=('company_id',), origin_targets=()):
         """Give the numbers of records from the backdate onwards back out in date order.
 
         :param records: the backdated records just confirmed / validated
