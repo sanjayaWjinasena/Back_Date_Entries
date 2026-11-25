@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from odoo import fields
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
 
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
@@ -126,6 +126,43 @@ class TestBackdate(AccountTestInvoicingCommon):
         second = self._invoice(date(2026, 4, 5))   # earlier date, posted later
         self.assertGreater(second.sequence_number, first.sequence_number)
         self.assertFalse(first.jin_backdated or second.jin_backdated)
+
+    def _backdated_transfer(self, code, qty, backdate):
+        picking_type = self.env['stock.picking.type'].search(
+            [('code', '=', code), ('company_id', '=', self.env.company.id)], limit=1)
+        outside = self.env.ref('stock.stock_location_suppliers' if code == 'incoming'
+                               else 'stock.stock_location_customers')
+        src, dest = (outside, self.stock_location) if code == 'incoming' else (self.stock_location, outside)
+        picking = self.env['stock.picking'].create({
+            'picking_type_id': picking_type.id, 'location_id': src.id,
+            'location_dest_id': dest.id, 'jin_backdate': backdate,
+            'move_ids': [(0, 0, {
+                'name': 'BD %s' % code, 'product_id': self.product_stock.id,
+                'product_uom_qty': qty, 'product_uom': self.product_stock.uom_id.id,
+                'location_id': src.id, 'location_dest_id': dest.id})],
+        })
+        picking.action_confirm()
+        picking.move_ids.quantity = qty
+        picking.move_ids.picked = True
+        picking._action_done()
+        return picking
+
+    # a backdated delivery cannot take stock that was not there on that date
+    def test_backdated_delivery_needs_stock_on_that_date(self):
+        self._backdated_transfer('incoming', 8, datetime(2026, 4, 1, 6, 0))
+        self._backdated_transfer('incoming', 5, datetime(2026, 4, 20, 6, 0))   # 13 today
+        with self.assertRaisesRegex(UserError, '8.0 available, 10.0 needed'):
+            self._backdated_transfer('outgoing', 10, datetime(2026, 4, 10, 6, 0))
+
+    # ...and cannot make a later day negative
+    def test_backdated_delivery_cannot_make_later_stock_negative(self):
+        self._backdated_transfer('incoming', 10, datetime(2026, 4, 1, 6, 0))
+        self._backdated_transfer('outgoing', 5, datetime(2026, 4, 20, 6, 0))
+        with self.assertRaisesRegex(UserError, 'negative on 20/04/2026'):
+            self._backdated_transfer('outgoing', 8, datetime(2026, 4, 10, 6, 0))
+        # within the limit it is fine: 10 - 4 = 6 on 10/04, 6 - 5 = 1 on 20/04
+        picking = self._backdated_transfer('outgoing', 4, datetime(2026, 4, 10, 6, 0))
+        self.assertEqual(picking.state, 'done')
 
     # only dates before the day the record was entered are allowed (yesterday at the latest)
     def test_backdate_must_be_before_entry_day(self):

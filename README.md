@@ -25,6 +25,18 @@ Entries** group sets **Backdate To** on the record before confirming it. The mod
 | Manufacturing orders | Produce all / Mark as done | Start and end dates, component and finished moves, valuation |
 | Repairs | End repair | Created date, moves and valuation |
 
+## Stock on the backdate
+Odoo only checks today's stock. For backdated transfers, scrap, manufacturing components,
+repairs and inventory reductions, the module rebuilds each source location's stock from the
+done stock moves and refuses the operation if:
+
+- there was not enough of the product in that location on the backdate, or
+- taking it would make the stock negative on any later day.
+
+The check is per product and location (lots and packages are not checked separately).
+Receipts and other moves that only add stock are not checked. Load opening stock first, then
+receipts, then deliveries, scrap and manufacturing, oldest first; costs follow posting order.
+
 ## Renumbering
 After a backdated record is done, the module takes the records that share its number prefix
 (for example `INV/2026/`, `S0`, `WH/IN/`) from the backdated date onwards and puts them back in
