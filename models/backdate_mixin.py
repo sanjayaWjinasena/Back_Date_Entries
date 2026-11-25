@@ -1,10 +1,13 @@
 from collections import defaultdict
 
+import pytz
+
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
 GROUP = 'Jinasena_Back_Date_Entries.group_back_date_entries'
 CTX_KEY = 'jin_backdate'
+SRI_LANKA = pytz.timezone('Asia/Colombo')
 
 
 def ctx_backdate(env):
@@ -41,6 +44,7 @@ class BackdateMixin(models.AbstractModel):
     jin_backdated = fields.Boolean(string='Backdated', copy=False, readonly=True, index=True)
     jin_backdate_user_id = fields.Many2one('res.users', string='Backdated By', copy=False, readonly=True)
     jin_backdate_entered_on = fields.Datetime(string='Really Entered On', copy=False, readonly=True)
+    jin_backdate_from = fields.Date(related='company_id.jin_backdate_from', string='Backdating Allowed From')
 
     def _jin_backdate_limit_date(self):
         """The day the record was really entered; Backdate To must be before it."""
@@ -53,6 +57,12 @@ class BackdateMixin(models.AbstractModel):
         for record in self.sudo():
             if not record.jin_backdate:
                 continue
+            earliest = (record.company_id or self.env.company).jin_backdate_from
+            day_in_sri_lanka = pytz.utc.localize(record.jin_backdate).astimezone(SRI_LANKA).date()
+            if earliest and day_in_sri_lanka < earliest:
+                raise ValidationError(_(
+                    'Backdate To cannot be before %(earliest)s (Sri Lanka time), the earliest '
+                    'backdating date set on the company.', earliest=earliest.strftime('%d/%m/%Y')))
             limit = record._jin_backdate_limit_date()
             if fields.Date.context_today(record, timestamp=record.jin_backdate) >= limit:
                 raise ValidationError(_(

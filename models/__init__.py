@@ -1,3 +1,4 @@
+from . import res_company
 from . import backdate_mixin
 from . import resequence
 from . import account_move

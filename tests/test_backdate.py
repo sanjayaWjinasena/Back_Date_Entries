@@ -15,6 +15,7 @@ class TestBackdate(AccountTestInvoicingCommon):
         super().setUpClass(chart_template_ref=chart_template_ref)
         cls.group = cls.env.ref('Jinasena_Back_Date_Entries.group_back_date_entries')
         cls.env.user.groups_id |= cls.group
+        cls.env.company.jin_backdate_from = date(2020, 1, 1)    # tests use 2026 dates
         cls.stock_location = cls.env['stock.warehouse'].search(
             [('company_id', '=', cls.env.company.id)], limit=1).lot_stock_id
         cls.product_stock = cls.env['product.product'].create({
@@ -163,6 +164,20 @@ class TestBackdate(AccountTestInvoicingCommon):
         # within the limit it is fine: 10 - 4 = 6 on 10/04, 6 - 5 = 1 on 20/04
         picking = self._backdated_transfer('outgoing', 4, datetime(2026, 4, 10, 6, 0))
         self.assertEqual(picking.state, 'done')
+
+    # nothing before the company's "Backdating Allowed From" date, in Sri Lanka time
+    def test_earliest_backdate_sri_lanka_time(self):
+        self.env.company.jin_backdate_from = date(2026, 8, 1)
+        so = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        with self.assertRaises(ValidationError):
+            with self.env.cr.savepoint():
+                # 31/07 17:00 UTC = 31/07 22:30 in Colombo: still July
+                so.jin_backdate = datetime(2026, 7, 31, 17, 0)
+                so.flush_recordset()
+        # 31/07 19:00 UTC = 01/08 00:30 in Colombo: allowed
+        so.jin_backdate = datetime(2026, 7, 31, 19, 0)
+        so.flush_recordset()
+        self.assertTrue(so.jin_backdate)
 
     # only dates before the day the record was entered are allowed (yesterday at the latest)
     def test_backdate_must_be_before_entry_day(self):

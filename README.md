@@ -25,6 +25,12 @@ Entries** group sets **Backdate To** on the record before confirming it. The mod
 | Manufacturing orders | Produce all / Mark as done | Start and end dates, component and finished moves, valuation |
 | Repairs | End repair | Created date, moves and valuation |
 
+## Allowed dates
+- **Latest:** the day before the record was really entered (yesterday for new records).
+- **Earliest:** the company's **Backdating Allowed From** date (Settings › Companies, visible to
+  Settings administrators), checked in Sri Lanka time. Default: 1 August 2026.
+- The date picker greys out everything outside that range; the server refuses it too.
+
 ## Stock on the backdate
 Odoo only checks today's stock. For backdated transfers, scrap, manufacturing components,
 repairs and inventory reductions, the module rebuilds each source location's stock from the
