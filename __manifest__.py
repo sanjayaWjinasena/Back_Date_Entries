@@ -1,0 +1,32 @@
+{
+    'name': 'Jinasena Back Date Entries',
+    'version': '17.0.1.0.0',
+    'summary': 'Backdate transactions for the opening-balance load, mark them and renumber in date order',
+    'description': """
+Lets members of the Back Date Entries group set a past date on journal entries, invoices,
+payments, sales and purchase orders, transfers, inventory adjustments, scrap, manufacturing
+orders and repairs. The date is applied to the business dates, stock moves, valuation layers,
+valuation journal entries and the created date. Records are marked Backdated and the records
+after them in the same sequence are renumbered into date order.
+""",
+    'author': 'Jinasena',
+    'category': 'Accounting/Accounting',
+    'license': 'LGPL-3',
+    'depends': [
+        'account',
+        'stock_account',
+        'sale_stock',
+        'purchase_stock',
+        'mrp',
+        'repair',
+    ],
+    'data': [
+        'security/security.xml',
+        'views/account_views.xml',
+        'views/sale_purchase_views.xml',
+        'views/stock_views.xml',
+        'views/mrp_repair_views.xml',
+    ],
+    'installable': True,
+    'application': False,
+}

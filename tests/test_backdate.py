@@ -1,0 +1,135 @@
+from datetime import date, datetime
+
+from odoo import fields
+from odoo.exceptions import AccessError, ValidationError
+from odoo.tests import tagged
+
+from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+
+
+@tagged('post_install', '-at_install')
+class TestBackdate(AccountTestInvoicingCommon):
+
+    @classmethod
+    def setUpClass(cls, chart_template_ref=None):
+        super().setUpClass(chart_template_ref=chart_template_ref)
+        cls.group = cls.env.ref('Jinasena_Back_Date_Entries.group_back_date_entries')
+        cls.env.user.groups_id |= cls.group
+        cls.stock_location = cls.env['stock.warehouse'].search(
+            [('company_id', '=', cls.env.company.id)], limit=1).lot_stock_id
+        cls.product_stock = cls.env['product.product'].create({
+            'name': 'BD stored product', 'type': 'product', 'standard_price': 10.0})
+
+    def _invoice(self, invoice_date, backdate=None):
+        move = self.init_invoice('out_invoice', partner=self.partner_a, invoice_date=invoice_date,
+                                 amounts=[100.0])
+        if backdate:
+            move.jin_backdate = backdate
+        move.action_post()
+        return move
+
+    # 1. invoice lands between two invoices of the same period and takes the middle number
+    def test_invoice_renumbered_by_date(self):
+        first = self._invoice(date(2026, 1, 5))
+        last = self._invoice(date(2026, 1, 25))
+        middle = self._invoice(date(2026, 11, 1), backdate=datetime(2026, 1, 15, 6, 0))
+        self.assertEqual(middle.date, date(2026, 1, 15))
+        self.assertEqual(middle.invoice_date, date(2026, 1, 15))
+        self.assertTrue(middle.jin_backdated)
+        self.assertEqual(middle.create_date, datetime(2026, 1, 15, 6, 0))
+        self.assertLess(first.sequence_number, middle.sequence_number)
+        self.assertLess(middle.sequence_number, last.sequence_number)
+
+    # 2. receipt: effective date, moves, valuation layer and its date follow the backdate
+    def test_receipt_backdated(self):
+        backdate = datetime(2026, 2, 10, 4, 30)
+        receipt_type = self.env['stock.picking.type'].search(
+            [('code', '=', 'incoming'), ('company_id', '=', self.env.company.id)], limit=1)
+        picking = self.env['stock.picking'].create({
+            'picking_type_id': receipt_type.id,
+            'location_id': self.env.ref('stock.stock_location_suppliers').id,
+            'location_dest_id': self.stock_location.id,
+            'jin_backdate': backdate,
+            'move_ids': [(0, 0, {
+                'name': 'BD receipt', 'product_id': self.product_stock.id,
+                'product_uom_qty': 5, 'product_uom': self.product_stock.uom_id.id,
+                'location_id': self.env.ref('stock.stock_location_suppliers').id,
+                'location_dest_id': self.stock_location.id,
+            })],
+        })
+        picking.action_confirm()
+        picking.move_ids.quantity = 5
+        picking.move_ids.picked = True
+        picking._action_done()
+        self.assertEqual(picking.state, 'done')
+        self.assertEqual(picking.date_done, backdate)
+        self.assertTrue(picking.jin_backdated)
+        self.assertEqual(picking.move_ids.date, backdate)
+        self.assertEqual(picking.move_ids.move_line_ids.date, backdate)
+        layers = picking.move_ids.stock_valuation_layer_ids
+        self.assertTrue(layers)
+        self.assertEqual(layers.mapped('create_date'), [backdate] * len(layers))
+        if layers.account_move_id:
+            self.assertEqual(layers.account_move_id.date, date(2026, 2, 10))
+
+    # 3. sales order backdated before two confirmed ones takes the earliest number;
+    #    the delivery of the renamed order follows its new number
+    def test_sale_order_reshuffle(self):
+        def order(backdate=None):
+            vals = {
+                'partner_id': self.partner_a.id,
+                'order_line': [(0, 0, {'product_id': self.product_stock.id, 'product_uom_qty': 1})],
+            }
+            if backdate:
+                vals['jin_backdate'] = backdate
+            return self.env['sale.order'].create(vals)
+
+        first, second = order(), order()
+        (first | second).action_confirm()
+        names_before = sorted((first | second).mapped('name'))
+        backdated = order(backdate=datetime(2026, 1, 10, 3, 0))
+        backdated.action_confirm()
+        self.assertTrue(backdated.jin_backdated)
+        self.assertEqual(backdated.date_order, datetime(2026, 1, 10, 3, 0))
+        self.assertEqual(backdated.name, names_before[0])
+        for so in (first, second, backdated):
+            for picking in so.picking_ids:
+                self.assertEqual(picking.origin, so.name)
+        self.assertTrue(backdated.picking_ids.sudo().jin_backdate)
+
+    # 4. someone outside the group cannot set Backdate To
+    def test_group_required(self):
+        user = self.env['res.users'].create({
+            'name': 'No backdate', 'login': 'no_backdate_user',
+            'groups_id': [(6, 0, [self.env.ref('account.group_account_invoice').id,
+                                  self.env.ref('sales_team.group_sale_salesman').id])],
+        })
+        so = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        with self.assertRaises(AccessError):
+            so.with_user(user).write({'jin_backdate': datetime(2026, 1, 1)})
+
+    # 5. a hash-locked journal is never renumbered, and posting still works
+    def test_hash_locked_journal_skipped(self):
+        journal = self.company_data['default_journal_sale']
+        journal.restrict_mode_hash_table = True
+        first = self._invoice(date(2026, 3, 5))
+        last = self._invoice(date(2026, 3, 25))
+        names = (first.name, last.name)
+        backdated = self._invoice(date(2026, 11, 1), backdate=datetime(2026, 3, 15, 6, 0))
+        self.assertEqual(backdated.state, 'posted')
+        self.assertEqual((first.name, last.name), names)
+        self.assertGreater(backdated.sequence_number, last.sequence_number)
+
+    # 6. normal, non-backdated records keep their numbers and are not marked
+    def test_normal_records_untouched(self):
+        first = self._invoice(date(2026, 4, 25))
+        second = self._invoice(date(2026, 4, 5))   # earlier date, posted later
+        self.assertGreater(second.sequence_number, first.sequence_number)
+        self.assertFalse(first.jin_backdated or second.jin_backdated)
+
+    # future dates are refused
+    def test_future_backdate_refused(self):
+        so = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        with self.assertRaises(ValidationError):
+            so.jin_backdate = fields.Datetime.add(fields.Datetime.now(), days=2)
+            so.flush_recordset()

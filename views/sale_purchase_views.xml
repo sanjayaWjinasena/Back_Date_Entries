@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Sales orders -->
+    <record id="view_order_form_backdate" model="ir.ui.view">
+        <field name="name">sale.order.form.jinasena.backdate</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//group[@name='order_details']" position="inside">
+                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       readonly="state not in ('draft', 'sent')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_sales_order_filter_backdate" model="ir.ui.view">
+        <field name="name">sale.order.search.jinasena.backdate</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_sales_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Purchase orders -->
+    <record id="purchase_order_form_backdate" model="ir.ui.view">
+        <field name="name">purchase.order.form.jinasena.backdate</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='partner_ref']" position="after">
+                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       readonly="state not in ('draft', 'sent', 'to approve')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="purchase_order_view_search_backdate" model="ir.ui.view">
+        <field name="name">purchase.order.search.jinasena.backdate</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_purchase_order_filter_backdate" model="ir.ui.view">
+        <field name="name">purchase.order.rfq.search.jinasena.backdate</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.view_purchase_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

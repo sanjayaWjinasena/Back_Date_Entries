@@ -1,0 +1,40 @@
+from odoo import models
+
+from .backdate_mixin import GROUP, set_create_date
+
+PURCHASE_ORIGIN_TARGETS = (
+    ('stock.picking', 'origin'),
+    ('account.move', 'invoice_origin'),
+)
+
+
+class PurchaseOrder(models.Model):
+    _name = 'purchase.order'
+    _inherit = ['purchase.order', 'jin.backdate.mixin']
+
+    def button_approve(self, force=False):
+        res = super().button_approve(force=force)
+        backdated = self.browse()
+        for order in self.filtered(lambda o: o.state in ('purchase', 'done')):
+            value = order._jin_backdate_value()
+            if not value:
+                continue
+            order.write({'date_approve': value, 'date_order': value})
+            order._jin_mark_backdated(value)
+            set_create_date(order.order_line, value)
+            open_pickings = order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel'))
+            order._jin_propagate_backdate(open_pickings, value)
+            backdated |= order
+        if backdated:
+            self.env['jin.backdate.resequence']._jin_reshuffle(
+                backdated, lambda o: o.date_approve or o.date_order, ('company_id',),
+                PURCHASE_ORIGIN_TARGETS)
+        return res
+
+    def _prepare_invoice(self):
+        vals = super()._prepare_invoice()
+        value = self._jin_backdate_value()
+        if value and self.env.user.has_group(GROUP):
+            vals['jin_backdate'] = value
+        return vals
+

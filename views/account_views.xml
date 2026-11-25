@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Journal entries, invoices and bills -->
+    <record id="view_move_form_backdate" model="ir.ui.view">
+        <field name="name">account.move.form.jinasena.backdate</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//group[@id='header_right_group']" position="inside">
+                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       readonly="state != 'draft'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_move_filter_backdate" model="ir.ui.view">
+        <field name="name">account.move.search.jinasena.backdate</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_move_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_invoice_filter_backdate" model="ir.ui.view">
+        <field name="name">account.move.invoice.search.jinasena.backdate</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_invoice_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Payments: the fields come from the payment's journal entry -->
+    <record id="view_account_payment_form_backdate" model="ir.ui.view">
+        <field name="name">account.payment.form.jinasena.backdate</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='date']" position="after">
+                <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       readonly="state != 'draft'"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_payment_search_backdate" model="ir.ui.view">
+        <field name="name">account.payment.search.jinasena.backdate</field>
+        <field name="model">account.payment</field>
+        <field name="inherit_id" ref="account.view_account_payment_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

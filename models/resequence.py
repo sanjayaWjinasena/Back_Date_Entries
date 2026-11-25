@@ -1,0 +1,158 @@
+import datetime
+import logging
+import re
+
+from odoo import _, api, models
+from odoo.exceptions import UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
+
+NUMBERED = re.compile(r'^(.*?)(\d+)$')
+FAR_FUTURE = datetime.datetime.max
+
+
+def _number(record):
+    match = NUMBERED.match(record.name or '')
+    return int(match.group(2)) if match else 0
+
+
+def _as_datetime(value):
+    if not value:
+        return FAR_FUTURE
+    if isinstance(value, datetime.datetime):
+        return value
+    return datetime.datetime.combine(value, datetime.time.min)
+
+
+class BackdateResequence(models.AbstractModel):
+    """Put numbers back into date order after a backdated record lands between others."""
+    _name = 'jin.backdate.resequence'
+    _description = 'Back Date Entries: renumbering'
+
+    # ------------------------------------------------------------------ accounting
+    @api.model
+    def _jin_resequence_moves(self, moves):
+        """Renumber posted journal entries with Odoo's own Resequence tool."""
+        Move = self.env['account.move'].sudo()
+        moves = moves.sudo().filtered(lambda m: m.state == 'posted' and m.sequence_prefix)
+        done = set()
+        for move in moves.sorted('date'):
+            key = (move.journal_id.id, move.sequence_prefix)
+            if key in done:
+                continue
+            done.add(key)
+            group = moves.filtered(lambda m: (m.journal_id.id, m.sequence_prefix) == key)
+            if move.journal_id.restrict_mode_hash_table:
+                self._jin_note(group, _('Not renumbered: journal %s is locked with a hash, so its '
+                                        'numbers cannot change.', move.journal_id.display_name))
+                continue
+            domain = [('journal_id', '=', key[0]), ('sequence_prefix', '=', key[1]),
+                      ('state', '=', 'posted')]
+            later = Move.search(domain + [('date', '>=', min(group.mapped('date')))])
+            if len(later) < 2:
+                continue
+            first_number = min(later.mapped('sequence_number'))
+            pool = Move.search(domain + [('sequence_number', '>=', first_number)])
+            by_number = pool.sorted(lambda m: (m.sequence_number, m.id))
+            by_date = pool.sorted(lambda m: (m.date, m.sequence_number, m.id))
+            if by_number.ids == by_date.ids:
+                continue
+            old_names = {m.id: m.name for m in pool}
+            try:
+                with self.env.cr.savepoint():
+                    wizard = self.env['account.resequence.wizard'].sudo().with_context(
+                        active_model='account.move', active_ids=pool.ids,
+                    ).create({'ordering': 'date'})
+                    wizard.resequence()
+            except (UserError, ValidationError) as error:
+                self._jin_note(group, _('Not renumbered: %s', error.args[0] if error.args else error))
+                continue
+            self._jin_note_renames(pool, old_names)
+
+    # ------------------------------------------------------------------ other documents
+    @api.model
+    def _jin_reshuffle(self, records, date_of, scope_fields=('company_id',), origin_targets=()):
+        """Give the numbers of records from the backdate onwards back out in date order.
+
+        :param records: the backdated records just confirmed / validated
+        :param date_of: function(record) -> date or datetime used for the order
+        :param scope_fields: many2one fields that must match (same sequence)
+        :param origin_targets: (model, char field) pairs holding exact copies of the number
+        """
+        if not records:
+            return
+        Model = self.env[records._name].sudo()
+        done = set()
+        for record in records.sudo():
+            match = NUMBERED.match(record.name or '')
+            if not match:
+                continue
+            prefix, digits = match.group(1), match.group(2)
+            key = (prefix, len(digits)) + tuple(record[f].id for f in scope_fields)
+            if key in done:
+                continue
+            done.add(key)
+
+            like = prefix.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+            domain = [('name', '=like', like)] + [(f, '=', record[f].id) for f in scope_fields]
+
+            def same_series(r, prefix=prefix, size=len(digits)):
+                m = NUMBERED.match(r.name or '')
+                return bool(m) and m.group(1) == prefix and len(m.group(2)) == size
+
+            series = Model.with_context(active_test=False).search(domain).filtered(same_series)
+            mine = series.filtered(lambda r: r.id in records.ids)
+            start = min((_as_datetime(date_of(r)) for r in mine), default=FAR_FUTURE)
+            later = series.filtered(lambda r: _as_datetime(date_of(r)) >= start)
+            if len(later) < 2:
+                continue
+            first_number = min(_number(r) for r in later)
+            pool = series.filtered(lambda r: _number(r) >= first_number)
+            by_number = pool.sorted(lambda r: (_number(r), r.id))
+            by_date = pool.sorted(lambda r: (_as_datetime(date_of(r)), _number(r), r.id))
+            if by_number.ids == by_date.ids:
+                continue
+
+            names = by_number.mapped('name')
+            new_names = {r.id: n for r, n in zip(by_date, names) if r.name != n}
+            old_names = {r.id: r.name for r in pool}
+            changed = pool.filtered(lambda r: r.id in new_names)
+
+            # Find the exact copies first, so a chain like A->B, B->C is not applied twice.
+            copies = []
+            for record_changed in changed:
+                old = old_names[record_changed.id]
+                for model_name, field_name in origin_targets:
+                    if model_name not in self.env or field_name not in self.env[model_name]._fields:
+                        continue
+                    hits = self.env[model_name].sudo().with_context(active_test=False).search(
+                        [(field_name, '=', old)])
+                    if hits:
+                        copies.append((hits, field_name, new_names[record_changed.id]))
+
+            # Two steps through temporary names, so unique (name, company) constraints never clash.
+            for record_changed in changed:
+                record_changed.name = '%s~%s' % (old_names[record_changed.id], record_changed.id)
+            changed.flush_recordset(['name'])
+            for record_changed in changed:
+                record_changed.name = new_names[record_changed.id]
+            for hits, field_name, new in copies:
+                hits.write({field_name: new})
+            self._jin_note_renames(changed, old_names)
+
+    # ------------------------------------------------------------------ notes
+    @api.model
+    def _jin_note(self, records, body):
+        for record in records:
+            if hasattr(record, 'message_post'):
+                record.message_post(body=body)
+            else:
+                _logger.info('%s %s: %s', record._name, record.id, body)
+
+    @api.model
+    def _jin_note_renames(self, records, old_names):
+        for record in records:
+            old = old_names.get(record.id)
+            if old and old != record.name:
+                self._jin_note(record, _('Renumbered from %(old)s to %(new)s so the numbers follow '
+                                         'the dates (Back Date Entries).', old=old, new=record.name))
