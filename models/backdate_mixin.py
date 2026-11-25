@@ -133,10 +133,37 @@ class BackdateMixin(models.AbstractModel):
                     actual=actual.strftime('%d/%m/%Y %H:%M')))
 
     # ------------------------------------------------------------------ apply on save
+    # Paths (field or field.field) to a document whose backdate a record inherits, e.g. a
+    # repair created from a backdated helpdesk ticket ('ticket_id'), or a sales order made
+    # from that ticket's field-service task ('task_id.helpdesk_ticket_id').
+    _jin_backdate_parents = ()
+
+    def _jin_backdate_parent(self):
+        """The first backdated parent document found on the parent paths, else False."""
+        self.ensure_one()
+        for path in self._jin_backdate_parents:
+            target = self.sudo()
+            for part in path.split('.'):
+                if not target or part not in target._fields:
+                    target = False
+                    break
+                target = target[part][:1]
+            if target and 'jin_backdate' in target._fields and target.jin_backdate:
+                return target
+        return False
+
+    def _jin_inherit_parent_backdate(self):
+        for record in self.filtered(lambda r: not r.sudo().jin_backdate):
+            parent = record._jin_backdate_parent()
+            if parent:
+                parent._jin_propagate_backdate(record, parent.jin_backdate)
+
     @api.model_create_multi
     def create(self, vals_list):
         records = super().create(vals_list)
-        todo = records.filtered(lambda r: r.sudo().jin_backdate)
+        if self._jin_backdate_parents:
+            records._jin_inherit_parent_backdate()
+        todo = records.filtered(lambda r: r.sudo().jin_backdate and not r.jin_backdated)
         if todo:
             todo._jin_backdate_now()
         return records
@@ -145,6 +172,11 @@ class BackdateMixin(models.AbstractModel):
         res = super().write(vals)
         if vals.get('jin_backdate'):
             self._jin_backdate_now()
+        elif self._jin_backdate_parents and any(
+                path.split('.')[0] in vals for path in self._jin_backdate_parents):
+            # Linked to a backdated document after creation (e.g. a return stamped with
+            # its helpdesk ticket by the return wizard).
+            self._jin_inherit_parent_backdate()
         return res
 
     def _jin_backdate_now(self):

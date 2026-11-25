@@ -25,6 +25,7 @@ Entries** group sets **Backdate To** on the record before confirming it. The mod
 | Manufacturing orders | Produce all / Mark as done | Start and end dates, component and finished moves, valuation |
 | Repairs | End repair | Created date, moves and valuation |
 | Helpdesk tickets | Save Backdate To | Created date; Ticket IDs Sequence renumbered by date (SLA deadline is not recomputed) |
+| Documents from a backdated ticket (Fix-repair flow) | Created / linked | Repairs (ticket), repair movements and returns/dispatches (ticket stamped on the transfer), the sales order made from the ticket's field-service task, credit notes and return orders linked on the ticket inherit the ticket's backdate and reference; the sales order then hands them on to its deliveries and invoices. Field-service tasks themselves have no backdate. |
 | Transfer Orders | Save Backdate To / Accept | Created date, scheduled date, number; Accept checks the source stock on the backdate; every leg transfer (out, in-transit, in) gets the order's backdate and reference |
 
 ## When the backdate is applied
