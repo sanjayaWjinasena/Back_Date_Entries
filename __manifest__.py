@@ -1,6 +1,6 @@
 {
     'name': 'Jinasena Back Date Entries',
-    'version': '17.0.1.0.9',
+    'version': '17.0.1.0.10',
     'summary': 'Backdate transactions for the opening-balance load, mark them and renumber in date order',
     'description': """
 Lets members of the Back Date Entries group set a past date on journal entries, invoices,
@@ -19,6 +19,8 @@ after them in the same sequence are renumbered into date order.
         'purchase_stock',
         'mrp',
         'repair',
+        'helpdesk',
+        'Jinasena_Transfer_Order',
     ],
     'data': [
         'security/security.xml',
@@ -27,6 +29,7 @@ after them in the same sequence are renumbered into date order.
         'views/stock_views.xml',
         'views/mrp_repair_views.xml',
         'views/res_company_views.xml',
+        'views/helpdesk_transfer_views.xml',
     ],
     'assets': {
         'web.assets_backend': [

@@ -89,32 +89,41 @@ class BackdateResequence(models.AbstractModel):
 
     # ------------------------------------------------------------------ other documents
     @api.model
-    def _jin_reshuffle(self, records, date_of, scope_fields=('company_id',), origin_targets=()):
+    def _jin_reshuffle(self, records, date_of, scope_fields=('company_id',), origin_targets=(),
+                       number_field='name'):
         """Renumber into date order. Never blocks the save / confirmation / validation."""
         if not records:
             return
         try:
             with self.env.cr.savepoint():
-                self._jin_reshuffle_inner(records, date_of, scope_fields, origin_targets)
+                self._jin_reshuffle_inner(records, date_of, scope_fields, origin_targets, number_field)
         except Exception as error:  # noqa: BLE001 - renumbering must not stop the operation
             _logger.exception('Back Date Entries: renumbering %s failed', records._name)
             self._jin_note(records.sudo(), _('Numbers were not reordered: %s', error))
 
     @api.model
-    def _jin_reshuffle_inner(self, records, date_of, scope_fields=('company_id',), origin_targets=()):
+    def _jin_reshuffle_inner(self, records, date_of, scope_fields=('company_id',), origin_targets=(),
+                             number_field='name'):
         """Give the numbers of records from the backdate onwards back out in date order.
 
         :param records: the backdated records just confirmed / validated
         :param date_of: function(record) -> date or datetime used for the order
         :param scope_fields: many2one fields that must match (same sequence)
         :param origin_targets: (model, char field) pairs holding exact copies of the number
+        :param number_field: the char field holding the number (name, ticket_ref, ...)
         """
         if not records:
             return
+        fname = number_field
         Model = self.env[records._name].sudo()
+
+        def num(r):
+            m = NUMBERED.match(r[fname] or '')
+            return int(m.group(2)) if m else 0
+
         done = set()
         for record in records.sudo():
-            match = NUMBERED.match(record.name or '')
+            match = NUMBERED.match(record[fname] or '')
             if not match:
                 continue
             prefix, digits = match.group(1), match.group(2)
@@ -124,10 +133,10 @@ class BackdateResequence(models.AbstractModel):
             done.add(key)
 
             like = prefix.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
-            domain = [('name', '=like', like)] + [(f, '=', record[f].id) for f in scope_fields]
+            domain = [(fname, '=like', like)] + [(f, '=', record[f].id) for f in scope_fields]
 
             def same_series(r, prefix=prefix, size=len(digits)):
-                m = NUMBERED.match(r.name or '')
+                m = NUMBERED.match(r[fname] or '')
                 return bool(m) and m.group(1) == prefix and len(m.group(2)) == size
 
             series = Model.with_context(active_test=False).search(domain).filtered(same_series)
@@ -136,16 +145,16 @@ class BackdateResequence(models.AbstractModel):
             later = series.filtered(lambda r: _as_datetime(date_of(r)) >= start)
             if len(later) < 2:
                 continue
-            first_number = min(_number(r) for r in later)
-            pool = series.filtered(lambda r: _number(r) >= first_number)
-            by_number = pool.sorted(lambda r: (_number(r), r.id))
-            by_date = pool.sorted(lambda r: (_as_datetime(date_of(r)), _number(r), r.id))
+            first_number = min(num(r) for r in later)
+            pool = series.filtered(lambda r: num(r) >= first_number)
+            by_number = pool.sorted(lambda r: (num(r), r.id))
+            by_date = pool.sorted(lambda r: (_as_datetime(date_of(r)), num(r), r.id))
             if by_number.ids == by_date.ids:
                 continue
 
-            names = by_number.mapped('name')
-            new_names = {r.id: n for r, n in zip(by_date, names) if r.name != n}
-            old_names = {r.id: r.name for r in pool}
+            names = by_number.mapped(fname)
+            new_names = {r.id: n for r, n in zip(by_date, names) if r[fname] != n}
+            old_names = {r.id: r[fname] for r in pool}
             changed = pool.filtered(lambda r: r.id in new_names)
 
             # Find the exact copies first, so a chain like A->B, B->C is not applied twice.
@@ -160,15 +169,15 @@ class BackdateResequence(models.AbstractModel):
                     if hits:
                         copies.append((hits, field_name, new_names[record_changed.id]))
 
-            # Two steps through temporary names, so unique (name, company) constraints never clash.
+            # Two steps through temporary numbers, so unique constraints never clash.
             for record_changed in changed:
-                record_changed.name = '%s~%s' % (old_names[record_changed.id], record_changed.id)
-            changed.flush_recordset(['name'])
+                record_changed[fname] = '%s~%s' % (old_names[record_changed.id], record_changed.id)
+            changed.flush_recordset([fname])
             for record_changed in changed:
-                record_changed.name = new_names[record_changed.id]
+                record_changed[fname] = new_names[record_changed.id]
             for hits, field_name, new in copies:
                 hits.write({field_name: new})
-            self._jin_note_renames(changed, old_names)
+            self._jin_note_renames(changed, old_names, fname)
 
     # ------------------------------------------------------------------ notes
     @api.model
@@ -180,9 +189,9 @@ class BackdateResequence(models.AbstractModel):
                 _logger.info('%s %s: %s', record._name, record.id, body)
 
     @api.model
-    def _jin_note_renames(self, records, old_names):
+    def _jin_note_renames(self, records, old_names, fname='name'):
         for record in records:
             old = old_names.get(record.id)
-            if old and old != record.name:
+            if old and old != record[fname]:
                 self._jin_note(record, _('Renumbered from %(old)s to %(new)s so the numbers follow '
-                                         'the dates (Back Date Entries).', old=old, new=record.name))
+                                         'the dates (Back Date Entries).', old=old, new=record[fname]))

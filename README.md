@@ -24,6 +24,8 @@ Entries** group sets **Backdate To** on the record before confirming it. The mod
 | Scrap | Validate | Date, moves and valuation |
 | Manufacturing orders | Produce all / Mark as done | Start and end dates, component and finished moves, valuation |
 | Repairs | End repair | Created date, moves and valuation |
+| Helpdesk tickets | Save Backdate To | Created date; Ticket IDs Sequence renumbered by date (SLA deadline is not recomputed) |
+| Transfer Orders | Save Backdate To / Accept | Created date, scheduled date, number; Accept checks the source stock on the backdate; every leg transfer (out, in-transit, in) gets the order's backdate and reference |
 
 ## When the backdate is applied
 - **Quotations / sales orders, RFQs / purchase orders, transfers, manufacturing orders,

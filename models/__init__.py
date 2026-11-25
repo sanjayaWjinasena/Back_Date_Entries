@@ -7,3 +7,5 @@ from . import purchase_order
 from . import stock
 from . import mrp_production
 from . import repair_order
+from . import helpdesk_ticket
+from . import transfer_order
