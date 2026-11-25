@@ -63,6 +63,26 @@ class StockMove(models.Model):
             qty = line.product_uom_id._compute_quantity(line.quantity, product.uom_id)
             if qty > 0:
                 need[(product, source)] += qty
+        self._jin_check_stock_needs(need, value)
+
+    def _jin_planned_needs(self):
+        """{(product, source location): qty} this move set will take, before anything is
+        reserved: the entered quantity, else the demand."""
+        need = defaultdict(float)
+        for move in self.filtered(lambda m: m.state not in ('done', 'cancel')):
+            product, source, dest = move.product_id, move.location_id, move.location_dest_id
+            if product.type != 'product' or source.usage != 'internal':
+                continue
+            if dest.parent_path and source.parent_path and dest.parent_path.startswith(source.parent_path):
+                continue
+            qty = move.quantity if move.quantity > 0 else move.product_uom_qty
+            qty = move.product_uom._compute_quantity(qty, product.uom_id)
+            if qty > 0:
+                need[(product, source)] += qty
+        return need
+
+    def _jin_check_stock_needs(self, need, value):
+        """Raise if taking `need` on `value` was not possible, or would make a later day negative."""
         if not need:
             return
 
@@ -125,6 +145,17 @@ class StockPicking(models.Model):
             picking._jin_mark_backdated(value)
         self.env['jin.backdate.resequence']._jin_reshuffle(
             self, lambda p: p.date_done or p.scheduled_date, ('picking_type_id',))
+
+    def button_validate(self):
+        # For backdated transfers, check the stock on the backdate first, so this message
+        # comes before Odoo's "no quantities reserved" (nothing is reserved when today's
+        # stock is gone). Uses the entered quantities, else the demand.
+        for picking in self.filtered(lambda p: p.state not in ('done', 'cancel')):
+            value = picking._jin_backdate_value()
+            if value:
+                moves = picking.move_ids
+                moves._jin_check_stock_needs(moves._jin_planned_needs(), value)
+        return super().button_validate()
 
     def _action_done(self):
         plain, groups = self._jin_group_by_backdate()
