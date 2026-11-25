@@ -81,7 +81,8 @@ class ProjectTask(models.Model):
         res = super().write(vals)
         # On Upgrade testing the link is task.sale_order_id (the order's task_id stays
         # empty), so hand the ticket's backdate to the order when the task gets it.
-        if vals.get('sale_order_id'):
+        if vals.get('sale_order_id') and 'helpdesk_ticket_id' in self._fields \
+                and 'sale_order_id' in self._fields:
             for task in self.sudo():
                 ticket = task.helpdesk_ticket_id
                 order = task.sale_order_id

@@ -20,6 +20,7 @@ after them in the same sequence are renumbered into date order.
         'mrp',
         'repair',
         'helpdesk',
+        'project',
         'Jinasena_Transfer_Order',
     ],
     'data': [
