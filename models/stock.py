@@ -53,6 +53,10 @@ class StockQuant(models.Model):
     _name = 'stock.quant'
     _inherit = ['stock.quant', 'jin.backdate.mixin']
 
+    def _jin_backdate_limit_date(self):
+        # A quant can be months old; the count being backdated is entered today.
+        return fields.Date.context_today(self)
+
     @api.model
     def _get_inventory_fields_write(self):
         return super()._get_inventory_fields_write() + ['jin_backdate']

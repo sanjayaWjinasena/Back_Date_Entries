@@ -42,12 +42,23 @@ class BackdateMixin(models.AbstractModel):
     jin_backdate_user_id = fields.Many2one('res.users', string='Backdated By', copy=False, readonly=True)
     jin_backdate_entered_on = fields.Datetime(string='Really Entered On', copy=False, readonly=True)
 
+    def _jin_backdate_limit_date(self):
+        """The day the record was really entered; Backdate To must be before it."""
+        self.ensure_one()
+        entered = self.jin_backdate_entered_on or self.create_date or fields.Datetime.now()
+        return fields.Date.context_today(self, timestamp=entered)
+
     @api.constrains('jin_backdate')
     def _jin_check_backdate(self):
-        now = fields.Datetime.now()
         for record in self.sudo():
-            if record.jin_backdate and record.jin_backdate > now:
-                raise ValidationError(_('Backdate To must be in the past.'))
+            if not record.jin_backdate:
+                continue
+            limit = record._jin_backdate_limit_date()
+            if fields.Date.context_today(record, timestamp=record.jin_backdate) >= limit:
+                raise ValidationError(_(
+                    'Backdate To must be before %(day)s, the day this record was entered. '
+                    'Pick %(yesterday)s or earlier.',
+                    day=limit, yesterday=fields.Date.subtract(limit, days=1)))
 
     def _jin_backdate_value(self):
         """The record's own backdate, else the one carried in the context."""

@@ -127,9 +127,14 @@ class TestBackdate(AccountTestInvoicingCommon):
         self.assertGreater(second.sequence_number, first.sequence_number)
         self.assertFalse(first.jin_backdated or second.jin_backdated)
 
-    # future dates are refused
-    def test_future_backdate_refused(self):
+    # only dates before the day the record was entered are allowed (yesterday at the latest)
+    def test_backdate_must_be_before_entry_day(self):
         so = self.env['sale.order'].create({'partner_id': self.partner_a.id})
-        with self.assertRaises(ValidationError):
-            so.jin_backdate = fields.Datetime.add(fields.Datetime.now(), days=2)
-            so.flush_recordset()
+        for value in (fields.Datetime.now(), fields.Datetime.add(fields.Datetime.now(), days=2)):
+            with self.assertRaises(ValidationError):
+                with self.env.cr.savepoint():
+                    so.jin_backdate = value
+                    so.flush_recordset()
+        so.jin_backdate = fields.Datetime.subtract(fields.Datetime.now(), days=1)
+        so.flush_recordset()
+        self.assertTrue(so.jin_backdate)

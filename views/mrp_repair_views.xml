@@ -10,7 +10,8 @@
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
-            <xpath expr="//field[@name='date_start']" position="after">
+            <!-- After the row holding date_start, so the field gets its own label -->
+            <xpath expr="//div[field[@name='date_start']]" position="after">
                 <field name="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state in ('done', 'cancel')"/>
             </xpath>
