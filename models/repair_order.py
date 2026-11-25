@@ -8,6 +8,13 @@ class RepairOrder(models.Model):
     _name = 'repair.order'
     _inherit = ['repair.order', 'jin.backdate.mixin']
 
+    def _jin_backdate_now(self):
+        """Saving Backdate To on a repair backdates its created date and number."""
+        for repair in self:
+            repair._jin_mark_backdated(repair.sudo().jin_backdate)
+        self.env['jin.backdate.resequence']._jin_reshuffle(
+            self, lambda r: r.create_date, ('company_id',))
+
     def action_repair_done(self):
         plain, groups = self._jin_group_by_backdate()
         if not groups:

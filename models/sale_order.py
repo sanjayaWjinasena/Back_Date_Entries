@@ -32,6 +32,17 @@ class SaleOrder(models.Model):
                 backdated, lambda o: o.date_order, ('company_id',), SALE_ORIGIN_TARGETS)
         return res
 
+    def _jin_backdate_now(self):
+        """Saving Backdate To on a quotation backdates it straight away."""
+        for order in self:
+            value = order.sudo().jin_backdate
+            if order.state in ('draft', 'sent') and order.date_order != value:
+                order.write({'date_order': value})
+            order._jin_mark_backdated(value)
+            set_create_date(order.order_line, value)
+        self.env['jin.backdate.resequence']._jin_reshuffle(
+            self, lambda o: o.date_order, ('company_id',), SALE_ORIGIN_TARGETS)
+
     def _prepare_invoice(self):
         vals = super()._prepare_invoice()
         value = self._jin_backdate_value()

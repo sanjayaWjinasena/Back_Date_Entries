@@ -31,6 +31,18 @@ class PurchaseOrder(models.Model):
                 PURCHASE_ORIGIN_TARGETS)
         return res
 
+    def _jin_backdate_now(self):
+        """Saving Backdate To on an RFQ backdates it straight away."""
+        for order in self:
+            value = order.sudo().jin_backdate
+            if order.state in ('draft', 'sent', 'to approve') and order.date_order != value:
+                order.write({'date_order': value})
+            order._jin_mark_backdated(value)
+            set_create_date(order.order_line, value)
+        self.env['jin.backdate.resequence']._jin_reshuffle(
+            self, lambda o: o.date_approve or o.date_order, ('company_id',),
+            PURCHASE_ORIGIN_TARGETS)
+
     def _prepare_invoice(self):
         vals = super()._prepare_invoice()
         value = self._jin_backdate_value()

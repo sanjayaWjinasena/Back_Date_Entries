@@ -13,6 +13,16 @@ class MrpProduction(models.Model):
     _name = 'mrp.production'
     _inherit = ['mrp.production', 'jin.backdate.mixin']
 
+    def _jin_backdate_now(self):
+        """Saving Backdate To on a manufacturing order backdates its created date, start and number."""
+        for production in self:
+            value = production.sudo().jin_backdate
+            if production.state not in ('done', 'cancel') and production.date_start != value:
+                production.write({'date_start': value})
+            production._jin_mark_backdated(value)
+        self.env['jin.backdate.resequence']._jin_reshuffle(
+            self, lambda p: p.date_start, ('picking_type_id',), MRP_ORIGIN_TARGETS)
+
     def button_mark_done(self):
         plain, groups = self._jin_group_by_backdate()
         if not groups:

@@ -148,6 +148,22 @@ class TestBackdate(AccountTestInvoicingCommon):
         picking._action_done()
         return picking
 
+    # saving Backdate To on a quotation backdates it straight away and renumbers
+    def test_quotation_backdated_on_save(self):
+        first = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        first.date_order = datetime(2026, 8, 5, 6, 0)
+        later = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        later.date_order = datetime(2026, 8, 25, 6, 0)
+        quote = self.env['sale.order'].create({'partner_id': self.partner_a.id})
+        names = (first.name, later.name, quote.name)
+        real_created = quote.create_date
+        quote.jin_backdate = datetime(2026, 8, 20, 6, 0)       # draft, not confirmed
+        self.assertTrue(quote.jin_backdated)
+        self.assertEqual(quote.create_date, datetime(2026, 8, 20, 6, 0))
+        self.assertEqual(quote.date_order, datetime(2026, 8, 20, 6, 0))
+        self.assertEqual(quote.jin_backdate_entered_on, real_created)
+        self.assertEqual((first.name, quote.name, later.name), names)
+
     # a backdated delivery cannot take stock that was not there on that date
     def test_backdated_delivery_needs_stock_on_that_date(self):
         self._backdated_transfer('incoming', 8, datetime(2026, 4, 1, 6, 0))

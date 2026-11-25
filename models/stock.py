@@ -100,6 +100,16 @@ class StockPicking(models.Model):
     _name = 'stock.picking'
     _inherit = ['stock.picking', 'jin.backdate.mixin']
 
+    def _jin_backdate_now(self):
+        """Saving Backdate To on a transfer backdates its created date, scheduled date and number."""
+        for picking in self:
+            value = picking.sudo().jin_backdate
+            if picking.state not in ('done', 'cancel') and picking.scheduled_date != value:
+                picking.write({'scheduled_date': value})
+            picking._jin_mark_backdated(value)
+        self.env['jin.backdate.resequence']._jin_reshuffle(
+            self, lambda p: p.date_done or p.scheduled_date, ('picking_type_id',))
+
     def _action_done(self):
         plain, groups = self._jin_group_by_backdate()
         res = True

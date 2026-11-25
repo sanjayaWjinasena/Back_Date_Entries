@@ -15,6 +15,7 @@
                 <field name="jin_backdate_from" invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state in ('done', 'cancel')"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
             </xpath>
         </field>
     </record>
@@ -45,6 +46,7 @@
                 <field name="jin_backdate_from" invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        readonly="state in ('done', 'cancel')"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
             </xpath>
         </field>
     </record>

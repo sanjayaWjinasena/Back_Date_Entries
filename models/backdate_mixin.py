@@ -43,7 +43,9 @@ class BackdateMixin(models.AbstractModel):
              'record is marked Backdated.')
     jin_backdated = fields.Boolean(string='Backdated', copy=False, readonly=True, index=True)
     jin_backdate_user_id = fields.Many2one('res.users', string='Backdated By', copy=False, readonly=True)
-    jin_backdate_entered_on = fields.Datetime(string='Really Entered On', copy=False, readonly=True)
+    jin_backdate_entered_on = fields.Datetime(
+        string='Backdated From', copy=False, readonly=True,
+        help='The date and time this record was actually created, before it was backdated.')
     # Computed, not related: the abstract mixin has no company_id of its own, and a
     # related field on it fails registry setup ("Field company_id ... does not exist").
     jin_backdate_from = fields.Date(string='Backdating Allowed From',
@@ -104,21 +106,48 @@ class BackdateMixin(models.AbstractModel):
         if not self or not value:
             return
         new = self.filtered(lambda r: not r.jin_backdated)
-        if new:
-            new.sudo().write({
+        for record in new:
+            # Keep the real creation time before create_date is overwritten below.
+            record.sudo().write({
                 'jin_backdated': True,
                 'jin_backdate_user_id': self.env.uid,
-                'jin_backdate_entered_on': fields.Datetime.now(),
+                'jin_backdate_entered_on': record.create_date or fields.Datetime.now(),
             })
         set_create_date(self, value)
         if hasattr(self, 'message_post'):
-            entered = fields.Datetime.context_timestamp(self, fields.Datetime.now())
             shown = fields.Datetime.context_timestamp(self, value)
             for record in new:
+                actual = fields.Datetime.context_timestamp(record, record.jin_backdate_entered_on)
                 record.message_post(body=_(
-                    'Backdated to %(date)s by %(user)s. Really entered on %(now)s.',
-                    date=shown.strftime('%Y-%m-%d %H:%M'), user=self.env.user.name,
-                    now=entered.strftime('%Y-%m-%d %H:%M')))
+                    'Backdated to %(date)s by %(user)s. Actually created on %(actual)s.',
+                    date=shown.strftime('%d/%m/%Y %H:%M'), user=self.env.user.name,
+                    actual=actual.strftime('%d/%m/%Y %H:%M')))
+
+    # ------------------------------------------------------------------ apply on save
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        todo = records.filtered(lambda r: r.sudo().jin_backdate)
+        if todo:
+            todo._jin_backdate_now()
+        return records
+
+    def write(self, vals):
+        res = super().write(vals)
+        if vals.get('jin_backdate'):
+            self._jin_backdate_now()
+        return res
+
+    def _jin_backdate_now(self):
+        """Backdate as soon as Backdate To is saved.
+
+        Overridden by documents that get their number when they are created (sales and
+        purchase orders, transfers, manufacturing orders, repairs): their created date,
+        document date and number follow the backdate straight away. Journal entries, scrap
+        and inventory counts get their number or date later, so they keep doing it when
+        they are posted / validated / applied.
+        """
+        return
 
     def _jin_propagate_backdate(self, records, value):
         """Hand the backdate down to documents created from this one (deliveries, bills)."""

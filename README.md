@@ -25,6 +25,17 @@ Entries** group sets **Backdate To** on the record before confirming it. The mod
 | Manufacturing orders | Produce all / Mark as done | Start and end dates, component and finished moves, valuation |
 | Repairs | End repair | Created date, moves and valuation |
 
+## When the backdate is applied
+- **Quotations / sales orders, RFQs / purchase orders, transfers, manufacturing orders,
+  repairs:** as soon as Backdate To is saved. The created date and document date move to the
+  backdate and the number is renumbered into date order (for example a quotation backdated to
+  20/11 between S00037 (19/11) and S00038 (25/11) becomes S00038, and the later ones move up by
+  one). Confirming or validating later keeps that date.
+- **Journal entries, invoices, payments:** when posted (that is when they get their number).
+- **Scrap and inventory counts:** when validated / applied.
+- **Backdated From** (read-only, next to Backdate To) keeps the date the record was actually
+  created.
+
 ## Allowed dates
 - **Latest:** the day before the record was really entered (yesterday for new records).
 - **Earliest:** the company's **Backdating Allowed From** date (Settings › Companies, visible to

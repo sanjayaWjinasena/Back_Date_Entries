@@ -1,6 +1,6 @@
 {
     'name': 'Jinasena Back Date Entries',
-    'version': '17.0.1.0.5',
+    'version': '17.0.1.0.6',
     'summary': 'Backdate transactions for the opening-balance load, mark them and renumber in date order',
     'description': """
 Lets members of the Back Date Entries group set a past date on journal entries, invoices,
