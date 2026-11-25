@@ -44,7 +44,16 @@ class BackdateMixin(models.AbstractModel):
     jin_backdated = fields.Boolean(string='Backdated', copy=False, readonly=True, index=True)
     jin_backdate_user_id = fields.Many2one('res.users', string='Backdated By', copy=False, readonly=True)
     jin_backdate_entered_on = fields.Datetime(string='Really Entered On', copy=False, readonly=True)
-    jin_backdate_from = fields.Date(related='company_id.jin_backdate_from', string='Backdating Allowed From')
+    # Computed, not related: the abstract mixin has no company_id of its own, and a
+    # related field on it fails registry setup ("Field company_id ... does not exist").
+    jin_backdate_from = fields.Date(string='Backdating Allowed From',
+                                    compute='_compute_jin_backdate_from')
+
+    @api.depends_context('company')
+    def _compute_jin_backdate_from(self):
+        for record in self:
+            company = record['company_id'] if 'company_id' in record._fields else False
+            record.jin_backdate_from = (company or self.env.company).jin_backdate_from
 
     def _jin_backdate_limit_date(self):
         """The day the record was really entered; Backdate To must be before it."""
