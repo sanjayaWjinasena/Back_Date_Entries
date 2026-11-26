@@ -7,6 +7,21 @@ from odoo import _, api, models
 _logger = logging.getLogger(__name__)
 
 NUMBERED = re.compile(r'^(.*?)(\d+)$')
+
+# Texts Odoo builds as "<document number> - <product>" when it values stock (journal entry
+# reference, journal item label, valuation layer description). They follow a renumbering.
+PREFIX_TARGETS = (
+    ('account.move', 'ref'),
+    ('account.move.line', 'name'),
+    ('stock.valuation.layer', 'description'),
+)
+PREFIX_SEP = ' - '
+
+
+def _like_escape(text):
+    return text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+
+
 FAR_FUTURE = datetime.datetime.max
 
 
@@ -168,6 +183,16 @@ class BackdateResequence(models.AbstractModel):
                         [(field_name, '=', old)])
                     if hits:
                         copies.append((hits, field_name, new_names[record_changed.id]))
+            prefixed = []
+            for record_changed in changed:
+                old = old_names[record_changed.id]
+                for model_name, field_name in PREFIX_TARGETS:
+                    if model_name not in self.env:
+                        continue
+                    hits = self.env[model_name].sudo().with_context(active_test=False).search(
+                        [(field_name, '=like', _like_escape(old + PREFIX_SEP) + '%')])
+                    if hits:
+                        prefixed.append((hits, field_name, old, new_names[record_changed.id]))
 
             # Two steps through temporary numbers, so unique constraints never clash.
             for record_changed in changed:
@@ -177,6 +202,9 @@ class BackdateResequence(models.AbstractModel):
                 record_changed[fname] = new_names[record_changed.id]
             for hits, field_name, new in copies:
                 hits.write({field_name: new})
+            for hits, field_name, old, new in prefixed:
+                for hit in hits:
+                    hit[field_name] = new + hit[field_name][len(old):]
             self._jin_note_renames(changed, old_names, fname)
 
     # ------------------------------------------------------------------ notes
