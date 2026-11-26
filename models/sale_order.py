@@ -7,6 +7,7 @@ SALE_ORIGIN_TARGETS = (
     ('account.move', 'invoice_origin'),
     ('purchase.order', 'origin'),
     ('mrp.production', 'origin'),
+    ('procurement.group', 'name'),
 )
 
 

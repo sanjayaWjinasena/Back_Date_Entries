@@ -5,6 +5,7 @@ from .backdate_mixin import CTX_REF, GROUP, ctx_backdate, set_create_date
 PURCHASE_ORIGIN_TARGETS = (
     ('stock.picking', 'origin'),
     ('account.move', 'invoice_origin'),
+    ('procurement.group', 'name'),
 )
 
 

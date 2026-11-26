@@ -1,7 +1,7 @@
 from odoo import _, fields, models
 from odoo.exceptions import UserError
 
-from .backdate_mixin import CTX_KEY, GROUP, to_ctx
+from .backdate_mixin import CTX_KEY, CTX_REF, GROUP, ctx_backdate, to_ctx
 
 # Backdate chosen in the Create Backorder popup, for the backorder MOs only (CTX_KEY keeps
 # the MO's own backdate for what is produced now).
@@ -11,6 +11,8 @@ CTX_BACKORDER_REF = 'jin_backdate_backorder_ref'
 MRP_ORIGIN_TARGETS = (
     ('stock.picking', 'origin'),
     ('mrp.production', 'origin'),
+    # transfers created later (e.g. at Confirm) take their Source from the group name
+    ('procurement.group', 'name'),
 )
 
 
@@ -27,6 +29,27 @@ class MrpProduction(models.Model):
             production._jin_mark_backdated(value)
         self.env['jin.backdate.resequence']._jin_reshuffle(
             self, lambda p: p.date_start, ('picking_type_id',), MRP_ORIGIN_TARGETS)
+
+    def action_confirm(self):
+        ctx = self.env.context
+        # Confirm button (form) on a backdated MO: ask the date + reference of the transfers
+        # it creates (components brought from another warehouse...). Confirmations made by
+        # code never stop at a popup.
+        if ctx.get('jin_confirm_button') and not ctx.get('jin_backdate_prompted') \
+                and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+            return self.env['jin.backdate.prompt'].jin_open(
+                self, 'action_confirm', _('Backdate the transfers'))
+        res = super().action_confirm()
+        chosen = ctx_backdate(self.env)                 # from the popup, if any
+        for production in self.sudo().filtered('jin_backdate'):
+            pickings = production.picking_ids.filtered(
+                lambda p: p.state not in ('done', 'cancel') and not p.jin_backdate)
+            if pickings:
+                pickings.write({
+                    'jin_backdate': chosen or production.jin_backdate,
+                    'jin_backdate_ref': self.env.context.get(CTX_REF)
+                    or production.jin_backdate_ref})
+        return res
 
     def _split_productions(self, amounts=False, cancel_remaining_qty=False, set_consumed_qty=False):
         # Backorder / split MOs of a backdated MO: the date entered in the Create Backorder

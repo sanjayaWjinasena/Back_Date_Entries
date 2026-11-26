@@ -10,6 +10,9 @@
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
+            <xpath expr="//button[@name='action_confirm']" position="attributes">
+                <attribute name="context">{'jin_confirm_button': True}</attribute>
+            </xpath>
             <!-- After the row holding date_start, so the field gets its own label -->
             <xpath expr="//div[field[@name='date_start']]" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
