@@ -110,6 +110,9 @@ class BackdatePrompt(models.TransientModel):
     res_model = fields.Char(required=True)
     res_ids = fields.Char(required=True)
     method = fields.Char(required=True)
+    # Studio-made buttons (Create RFQ on a Purchase Request, Create Transfer on a Material
+    # Request) are server actions, not methods: the prompt runs the action instead.
+    server_action_id = fields.Many2one('ir.actions.server', ondelete='cascade')
 
     def _jin_backdate_sources(self):
         ids = [int(i) for i in (self.res_ids or '').split(',') if i]
@@ -119,11 +122,16 @@ class BackdatePrompt(models.TransientModel):
         self.ensure_one()
         records = self._jin_backdate_sources().with_context(
             jin_backdate_prompted=True, **self._jin_backdate_context())
+        if self.server_action_id:
+            return self.server_action_id.with_context(
+                records.env.context, active_model=records._name, active_id=records[:1].id,
+                active_ids=records.ids).run()
         return getattr(records, self.method)()
 
     @api.model
-    def jin_open(self, records, method, title):
+    def jin_open(self, records, method, title, server_action=None):
         prompt = self.create({'res_model': records._name, 'res_ids': ','.join(map(str, records.ids)),
-                              'method': method})
+                              'method': method,
+                              'server_action_id': server_action.id if server_action else False})
         return {'type': 'ir.actions.act_window', 'name': title, 'res_model': self._name,
                 'res_id': prompt.id, 'view_mode': 'form', 'target': 'new'}

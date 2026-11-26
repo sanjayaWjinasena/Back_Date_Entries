@@ -11,7 +11,7 @@
 from odoo import _, api, models
 from odoo.exceptions import UserError
 
-from .backdate_mixin import CTX_KEY, CTX_REF, set_create_date, to_ctx
+from .backdate_mixin import CTX_KEY, CTX_REF, GROUP, set_create_date, to_ctx
 
 
 class _RequestBackdate(models.AbstractModel):
@@ -21,21 +21,52 @@ class _RequestBackdate(models.AbstractModel):
     _inherit = 'jin.backdate.mixin'
     _description = 'Back Date Entries: requests'
 
+    # Exact text copies of a request number that follow it when it is renumbered.
+    _jin_request_origin_targets = ()
+
     def _jin_backdate_now(self):
         for request in self:
             request._jin_mark_backdated(request.sudo().jin_backdate)
         self.env['jin.backdate.resequence']._jin_reshuffle(
-            self, lambda r: r.create_date, (), (), number_field='x_name')
+            self, lambda r: r.create_date, (), self._jin_request_origin_targets,
+            number_field='x_name')
 
 
 class PurchaseRequest(models.Model):
     _name = 'x_purchase_request'
     _inherit = ['x_purchase_request', 'jin.backdate.request.mixin']
+    _jin_request_origin_targets = (('purchase.order', 'origin'),)
 
 
 class MaterialRequest(models.Model):
     _name = 'x_material_request'
     _inherit = ['x_material_request', 'jin.backdate.request.mixin']
+    _jin_request_origin_targets = (('stock.picking', 'origin'),)
+
+
+# Buttons on a backdated request that create the next document. They are server actions,
+# so the popup is opened from ir.actions.server.run.
+REQUEST_BUTTONS = {
+    'BugFix-Purchase.server_action_876_copy_pr_to_rfq_temp': ('x_purchase_request', 'Backdate the RFQ'),
+    'BugFix-Stock.server_action_2406_create_material_transfer': ('x_material_request', 'Backdate the transfer'),
+}
+
+
+class IrActionsServer(models.Model):
+    _inherit = 'ir.actions.server'
+
+    def run(self):
+        ctx = self.env.context
+        if len(self) == 1 and not ctx.get('jin_backdate_prompted')                 and ctx.get('active_model') in ('x_purchase_request', 'x_material_request'):
+            for xmlid, (model, title) in REQUEST_BUTTONS.items():
+                if ctx['active_model'] != model or self != self.env.ref(xmlid, raise_if_not_found=False):
+                    continue
+                ids = ctx.get('active_ids') or [ctx.get('active_id')]
+                requests = self.env[model].browse([i for i in ids if i])
+                if requests.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+                    return self.env['jin.backdate.prompt'].jin_open(
+                        requests, 'run', _(title), server_action=self)
+        return super().run()
 
 
 class PurchaseOrder(models.Model):
