@@ -1,4 +1,4 @@
-from odoo import models
+from odoo import _, models
 
 from .backdate_mixin import CTX_REF, GROUP, ctx_backdate, set_create_date
 
@@ -15,7 +15,17 @@ class SaleOrder(models.Model):
     _inherit = ['sale.order', 'jin.backdate.mixin']
 
     def action_confirm(self):
-        res = super().action_confirm()
+        ctx = self.env.context
+        # Confirm button on a backdated order: ask the date + reference of the deliveries,
+        # make-to-order MOs and RFQs first. Only from the form buttons (they send
+        # validate_analytic): confirmations made by code must never stop at a popup.
+        if ctx.get('validate_analytic') and not ctx.get('jin_backdate_prompted')                 and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+            return self.env['jin.backdate.prompt'].jin_open(
+                self, 'action_confirm', _('Backdate the deliveries / manufacturing / purchases'))
+        if ctx.get('jin_backdate_prompted'):
+            self = self.with_context(validate_analytic=True)
+        res = super(SaleOrder, self).action_confirm()
+        chosen = ctx_backdate(self.env)                 # from the popup, if any
         backdated = self.browse()
         for order in self.filtered(lambda o: o.state == 'sale'):
             value = order._jin_backdate_value()
@@ -24,8 +34,12 @@ class SaleOrder(models.Model):
             order.write({'date_order': value})
             order._jin_mark_backdated(value)
             set_create_date(order.order_line, value)
-            open_pickings = order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel'))
-            order._jin_propagate_backdate(open_pickings, value)
+            open_pickings = order.picking_ids.filtered(
+                lambda p: p.state not in ('done', 'cancel') and not p.sudo().jin_backdate)
+            if open_pickings:
+                open_pickings.sudo().write({
+                    'jin_backdate': chosen or value,
+                    'jin_backdate_ref': self.env.context.get(CTX_REF) or order.sudo().jin_backdate_ref})
             backdated |= order
         if backdated:
             self.env['jin.backdate.resequence']._jin_reshuffle(

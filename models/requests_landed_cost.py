@@ -11,7 +11,7 @@
 from odoo import _, api, models
 from odoo.exceptions import UserError
 
-from .backdate_mixin import CTX_KEY, CTX_REF, GROUP, set_create_date, to_ctx
+from .backdate_mixin import CTX_KEY, CTX_REF, GROUP, ctx_backdate, set_create_date, to_ctx
 
 
 class _RequestBackdate(models.AbstractModel):
@@ -168,6 +168,10 @@ class StockLandedCost(models.Model):
             self, lambda c: c.date, ('company_id',), ())
 
     def button_validate(self):
+        # Ask the date + reference of the valuation journal entry first.
+        if not self.env.context.get('jin_backdate_prompted')                 and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+            return self.env['jin.backdate.prompt'].jin_open(
+                self, 'button_validate', _('Backdate the landed cost entry'))
         plain, groups = self._jin_group_by_backdate()
         if not groups:
             return super().button_validate()
@@ -177,11 +181,15 @@ class StockLandedCost(models.Model):
         day = self._jin_local_date(value)
         for cost in self.filtered(lambda c: c.date != day):
             cost.date = day     # the journal entry takes the landed cost's date
-        ctx = {CTX_KEY: to_ctx(value), CTX_REF: self[:1].sudo().jin_backdate_ref}
+        # The popup's date goes to the journal entry and valuation layers; the landed cost
+        # keeps its own backdate.
+        entry_value = ctx_backdate(self.env) or value
+        ctx = {CTX_KEY: to_ctx(entry_value),
+               CTX_REF: self.env.context.get(CTX_REF) or self[:1].sudo().jin_backdate_ref}
         res = super(StockLandedCost, self.with_context(**ctx)).button_validate()
         done = self.filtered(lambda c: c.state == 'done')
         if done:
             # Valuation layers are what the stock valuation report dates by.
-            set_create_date(done.sudo().stock_valuation_layer_ids, value)
+            set_create_date(done.sudo().stock_valuation_layer_ids, entry_value)
             done._jin_mark_backdated(value)
         return res
