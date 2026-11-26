@@ -40,6 +40,66 @@
         </field>
     </record>
 
+    <!-- Cash Purchases (BugFix-Purchase) -->
+    <record id="x_purchase_request_cas_form_backdate" model="ir.ui.view">
+        <field name="name">x_purchase_request_cas.form.jinasena.backdate</field>
+        <field name="model">x_purchase_request_cas</field>
+        <field name="inherit_id" ref="BugFix-Purchase.ported_view_2431_customization_x_purchase_request_cas_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet" position="inside">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='x_studio_pr_reference']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Non-Inventory Purchase Requests (BugFix-Purchase) -->
+    <record id="x_pr_non_inventory_form_backdate" model="ir.ui.view">
+        <field name="name">x_pr_non_inventory.form.jinasena.backdate</field>
+        <field name="model">x_pr_non_inventory</field>
+        <field name="inherit_id" ref="BugFix-Purchase.ported_view_2531_customization_x_pr_non_inventory_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet" position="inside">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='x_studio_material_request_ref']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Non-Inventory Purchase Orders (BugFix-Purchase) -->
+    <record id="x_po_non_inventory_form_backdate" model="ir.ui.view">
+        <field name="name">x_po_non_inventory.form.jinasena.backdate</field>
+        <field name="model">x_po_non_inventory</field>
+        <field name="inherit_id" ref="BugFix-Purchase.ported_view_2545_customization_x_po_non_inventory_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet" position="inside">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='x_studio_created_from_cp_no']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
     <!-- Landed costs -->
     <record id="view_stock_landed_cost_form_backdate" model="ir.ui.view">
         <field name="name">stock.landed.cost.form.jinasena.backdate</field>

@@ -44,12 +44,54 @@ class MaterialRequest(models.Model):
     _jin_request_origin_targets = (('stock.picking', 'origin'),)
 
 
+
+class CashPurchase(models.Model):
+    # PR / non-inventory PR -> Convert to Cash Purchase
+    _name = 'x_purchase_request_cas'
+    _inherit = ['x_purchase_request_cas', 'jin.backdate.request.mixin']
+    _jin_backdate_parents = ('x_studio_created_from_pr_no', 'x_studio_created_from_npr_no')
+
+
+class NonInventoryRequest(models.Model):
+    _name = 'x_pr_non_inventory'
+    _inherit = ['x_pr_non_inventory', 'jin.backdate.request.mixin']
+
+
+class NonInventoryPurchaseOrder(models.Model):
+    # Non-inventory PR / Cash Purchase -> Create Non-Inventory PO
+    _name = 'x_po_non_inventory'
+    _inherit = ['x_po_non_inventory', 'jin.backdate.request.mixin']
+    _jin_backdate_parents = ('x_studio_created_from_pr_no', 'x_studio_created_from_cp_no')
+
+
+class AccountMoveCash(models.Model):
+    _inherit = 'account.move'
+
+    # Cash Issue / Settle Cash (cash purchase) and Create Invoice Journal (non-inventory PO)
+    _jin_backdate_parents = ('reversed_entry_id', 'x_studio_cre', 'x_studio_created_from_npo_no')
+
+
+class AccountPaymentCash(models.Model):
+    _inherit = 'account.payment'
+
+    _jin_backdate_parents = ('x_studio_cre', 'x_studio_many2one_field_4CPvU',
+                             'x_studio_created_from_npo_no', 'x_studio_many2one_field_rpsBC')
+
 # Buttons on a backdated request that create the next document. They are server actions,
 # so the popup is opened from ir.actions.server.run.
 REQUEST_BUTTONS = {
     'BugFix-Purchase.server_action_876_copy_pr_to_rfq_temp': ('x_purchase_request', 'Backdate the RFQ'),
     'BugFix-Stock.server_action_2406_create_material_transfer': ('x_material_request', 'Backdate the transfer'),
+    'BugFix-Purchase.server_action_884_copy_pr_to_cp_temp': ('x_purchase_request', 'Backdate the cash purchase'),
+    'BugFix-Purchase.server_action_906_copy_cp_to_po_temp': ('x_purchase_request_cas', 'Backdate the RFQ'),
+    'BugFix-Purchase.server_action_1003_copy_cp_to_npo_temp': ('x_purchase_request_cas', 'Backdate the non-inventory PO'),
+    'BugFix-Purchase.server_action_901_cash_issued_cp_cash_purchase_cash_issued': ('x_purchase_request_cas', 'Backdate the cash issue entry'),
+    'BugFix-Purchase.server_action_918_cash_settled_cp_cash_purchase_cash_settled': ('x_purchase_request_cas', 'Backdate the cash settlement entry'),
+    'BugFix-Purchase.server_action_966_copy_npr_to_npo_temp': ('x_pr_non_inventory', 'Backdate the non-inventory PO'),
+    'BugFix-Purchase.server_action_998_copy_npr_to_cp_temp': ('x_pr_non_inventory', 'Backdate the cash purchase'),
+    'BugFix-Purchase.server_action_988_npo_invoice_journal': ('x_po_non_inventory', 'Backdate the invoice journal'),
 }
+REQUEST_MODELS = {model for model, _title in REQUEST_BUTTONS.values()}
 
 
 class IrActionsServer(models.Model):
@@ -57,7 +99,7 @@ class IrActionsServer(models.Model):
 
     def run(self):
         ctx = self.env.context
-        if len(self) == 1 and not ctx.get('jin_backdate_prompted')                 and ctx.get('active_model') in ('x_purchase_request', 'x_material_request'):
+        if len(self) == 1 and not ctx.get('jin_backdate_prompted')                 and ctx.get('active_model') in REQUEST_MODELS:
             for xmlid, (model, title) in REQUEST_BUTTONS.items():
                 if ctx['active_model'] != model or self != self.env.ref(xmlid, raise_if_not_found=False):
                     continue
@@ -74,7 +116,8 @@ class PurchaseOrder(models.Model):
 
     # RFQ made from a backdated purchase request, or bought for a backdated sales order
     # (make-to-order / dropship: the PO line feeds the sales order's moves).
-    _jin_backdate_parents = ('x_studio_created_from_pr_no', 'order_line.x_request_id',
+    _jin_backdate_parents = ('x_studio_created_from_pr_no', 'x_studio_created_from_cp_no',
+                             'order_line.x_request_id', 'order_line.x_studio_cash_purchase_request',
                              'order_line.move_dest_ids.group_id.sale_id',
                              'order_line.sale_line_id.order_id')
 
