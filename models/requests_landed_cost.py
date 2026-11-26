@@ -99,7 +99,8 @@ class IrActionsServer(models.Model):
 
     def run(self):
         ctx = self.env.context
-        if len(self) == 1 and not ctx.get('jin_backdate_prompted')                 and ctx.get('active_model') in REQUEST_MODELS:
+        if len(self) == 1 and not ctx.get('jin_backdate_prompted') \
+                and ctx.get('active_model') in REQUEST_MODELS:
             for xmlid, (model, title) in REQUEST_BUTTONS.items():
                 if ctx['active_model'] != model or self != self.env.ref(xmlid, raise_if_not_found=False):
                     continue
@@ -169,7 +170,8 @@ class StockLandedCost(models.Model):
 
     def button_validate(self):
         # Ask the date + reference of the valuation journal entry first.
-        if not self.env.context.get('jin_backdate_prompted')                 and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+        if not self.env.context.get('jin_backdate_prompted') \
+                and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
             return self.env['jin.backdate.prompt'].jin_open(
                 self, 'button_validate', _('Backdate the landed cost entry'))
         plain, groups = self._jin_group_by_backdate()

@@ -19,7 +19,8 @@ class SaleOrder(models.Model):
         # Confirm button on a backdated order: ask the date + reference of the deliveries,
         # make-to-order MOs and RFQs first. Only from the form buttons (they send
         # validate_analytic): confirmations made by code must never stop at a popup.
-        if ctx.get('validate_analytic') and not ctx.get('jin_backdate_prompted')                 and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+        if ctx.get('validate_analytic') and not ctx.get('jin_backdate_prompted') \
+                and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
             return self.env['jin.backdate.prompt'].jin_open(
                 self, 'action_confirm', _('Backdate the deliveries / manufacturing / purchases'))
         if ctx.get('jin_backdate_prompted'):

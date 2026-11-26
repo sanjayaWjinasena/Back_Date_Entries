@@ -1,5 +1,3 @@
-from collections import defaultdict
-
 from odoo import _, models
 
 from .backdate_mixin import CTX_REF, GROUP, ctx_backdate
@@ -8,6 +6,9 @@ from .backdate_mixin import CTX_REF, GROUP, ctx_backdate
 class TransferOrder(models.Model):
     _name = 'jin.transfer.order'
     _inherit = ['jin.transfer.order', 'jin.backdate.mixin']
+
+    # A reverse request (items not received sent back) follows a backdated request.
+    _jin_backdate_parents = ('jin_return_of_id',)
 
     def _jin_backdate_now(self):
         """Saving Backdate To on a Transfer Order backdates its created date, date and number."""
@@ -21,21 +22,12 @@ class TransferOrder(models.Model):
 
     def action_accept(self):
         # Accept on a backdated request: ask the date + reference of the dispatch leg first.
-        if not self.env.context.get('jin_backdate_prompted')                 and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+        if not self.env.context.get('jin_backdate_prompted') \
+                and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
             return self.env['jin.backdate.prompt'].jin_open(
                 self, 'action_accept', _('Backdate the dispatch'))
-        # Check the source stock on the backdate (and every later day) before Accept.
-        for order in self:
-            value = ctx_backdate(self.env) or order._jin_backdate_value()
-            if not value:
-                continue
-            need = defaultdict(float)
-            for line in order.line_ids:
-                product = line.product_id
-                if product.type == 'product':
-                    need[(product, order.location_src_id)] += line.product_uom_id._compute_quantity(
-                        line.product_uom_qty, product.uom_id)
-            self.env['stock.move']._jin_check_stock_needs(need, value)
+        # No stock check at Accept: Accept always works (Internal Transfer Request
+        # 17.0.1.0.4). The backdated stock check runs when each transfer is validated.
         return super().action_accept()
 
     def _jin_create_leg(self, leg, src, dest, items, user, reserve):
@@ -60,7 +52,9 @@ class StockPickingTransferLeg(models.Model):
         ctx = self.env.context
         legs = self.filtered(lambda p: p.jin_transfer_order_id and p.jin_to_leg in ('out', 'transit')
                              and p.state not in ('done', 'cancel') and p.sudo().jin_backdate)
-        if len(self) == 1 and legs and not ctx.get('jin_backdate_prompted')                 and self.env.user.has_group(GROUP):
-            title = _('Backdate the in-transit leg') if self.jin_to_leg == 'out'                 else _('Backdate the receipt leg')
+        if len(self) == 1 and legs and not ctx.get('jin_backdate_prompted') \
+                and self.env.user.has_group(GROUP):
+            title = _('Backdate the in-transit leg') if self.jin_to_leg == 'out' \
+                    else _('Backdate the receipt leg')
             return self.env['jin.backdate.prompt'].jin_open(self, 'button_validate', title)
         return super().button_validate()

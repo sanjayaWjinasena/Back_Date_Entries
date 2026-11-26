@@ -17,7 +17,8 @@ class PurchaseOrder(models.Model):
         # Confirm Order on a backdated PO: ask the date + reference of the receipts first.
         # Only from the form buttons (they send validate_analytic): confirmations made by
         # code must never stop at a popup.
-        if ctx.get('validate_analytic') and not ctx.get('jin_backdate_prompted')                 and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+        if ctx.get('validate_analytic') and not ctx.get('jin_backdate_prompted') \
+                and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
             return self.env['jin.backdate.prompt'].jin_open(
                 self, 'button_confirm', _('Backdate the receipts'))
         if ctx.get('jin_backdate_prompted'):
