@@ -12,8 +12,21 @@ class PurchaseOrder(models.Model):
     _name = 'purchase.order'
     _inherit = ['purchase.order', 'jin.backdate.mixin']
 
+    def button_confirm(self):
+        ctx = self.env.context
+        # Confirm Order on a backdated PO: ask the date + reference of the receipts first.
+        # Only from the form buttons (they send validate_analytic): confirmations made by
+        # code must never stop at a popup.
+        if ctx.get('validate_analytic') and not ctx.get('jin_backdate_prompted')                 and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+            return self.env['jin.backdate.prompt'].jin_open(
+                self, 'button_confirm', _('Backdate the receipts'))
+        if ctx.get('jin_backdate_prompted'):
+            self = self.with_context(validate_analytic=True)
+        return super(PurchaseOrder, self).button_confirm()
+
     def button_approve(self, force=False):
         res = super().button_approve(force=force)
+        chosen = ctx_backdate(self.env)                 # from the Confirm popup, if any
         backdated = self.browse()
         for order in self.filtered(lambda o: o.state in ('purchase', 'done')):
             value = order._jin_backdate_value()
@@ -22,8 +35,12 @@ class PurchaseOrder(models.Model):
             order.write({'date_approve': value, 'date_order': value})
             order._jin_mark_backdated(value)
             set_create_date(order.order_line, value)
-            open_pickings = order.picking_ids.filtered(lambda p: p.state not in ('done', 'cancel'))
-            order._jin_propagate_backdate(open_pickings, value)
+            open_pickings = order.picking_ids.filtered(
+                lambda p: p.state not in ('done', 'cancel') and not p.sudo().jin_backdate)
+            if open_pickings:
+                open_pickings.sudo().write({
+                    'jin_backdate': chosen or value,
+                    'jin_backdate_ref': self.env.context.get(CTX_REF) or order.sudo().jin_backdate_ref})
             backdated |= order
         if backdated:
             self.env['jin.backdate.resequence']._jin_reshuffle(
