@@ -1,0 +1,129 @@
+"""Ask for the backdate when a backdated document creates its secondary documents.
+
+Create Invoice (sales), Register Payment, Reverse (credit note) and Return already open a
+popup: a Backdate section is added there, pre-filled from the backdated source. Create Bill
+(purchases) opens no popup, so jin.backdate.prompt asks first. What the user enters goes to
+the new documents through the context (CTX_KEY / CTX_REF), instead of the source's values.
+"""
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
+
+from .backdate_mixin import CTX_KEY, CTX_REF, to_ctx
+
+
+class BackdateWizardMixin(models.AbstractModel):
+    _name = 'jin.backdate.wizard.mixin'
+    _description = 'Back Date Entries: backdate asked in a popup'
+
+    jin_backdate_show = fields.Boolean(compute='_compute_jin_backdate_show')
+    jin_backdate = fields.Datetime(string='Backdate To', compute='_compute_jin_backdate_defaults',
+                                   store=True, readonly=False)
+    jin_backdate_ref = fields.Char(string='Backdate Reference', compute='_compute_jin_backdate_defaults',
+                                   store=True, readonly=False)
+    jin_backdate_from = fields.Date(compute='_compute_jin_backdate_show')
+
+    def _jin_backdate_sources(self):
+        """The documents the popup creates from (overridden per wizard)."""
+        return self.env['account.move']
+
+    def _jin_backdated_sources(self):
+        sources = self._jin_backdate_sources().sudo()
+        if 'jin_backdate' not in sources._fields:
+            return sources.browse()
+        return sources.filtered('jin_backdate')
+
+    def _compute_jin_backdate_show(self):
+        for wizard in self:
+            wizard.jin_backdate_show = bool(wizard._jin_backdated_sources())
+            wizard.jin_backdate_from = self.env.company.jin_backdate_from
+
+    @api.depends()
+    def _compute_jin_backdate_defaults(self):
+        for wizard in self:
+            backdated = wizard._jin_backdated_sources()
+            latest = backdated.sorted('jin_backdate')[-1:] if backdated else backdated
+            wizard.jin_backdate = latest.jin_backdate if latest else False
+            wizard.jin_backdate_ref = latest.jin_backdate_ref if latest else False
+
+    def _jin_backdate_context(self):
+        """Context carrying the chosen backdate to the documents created next."""
+        self.ensure_one()
+        if not (self.jin_backdate_show and self.jin_backdate):
+            return {}
+        if not (self.jin_backdate_ref or '').strip():
+            raise UserError(_('Enter the Backdate Reference (old ERP number) for the new documents.'))
+        return {CTX_KEY: to_ctx(self.jin_backdate), CTX_REF: self.jin_backdate_ref}
+
+
+class SaleAdvancePaymentInv(models.TransientModel):
+    _name = 'sale.advance.payment.inv'
+    _inherit = ['sale.advance.payment.inv', 'jin.backdate.wizard.mixin']
+
+    def _jin_backdate_sources(self):
+        return self.sale_order_ids
+
+    def create_invoices(self):
+        return super(SaleAdvancePaymentInv, self.with_context(**self._jin_backdate_context())).create_invoices()
+
+
+class AccountPaymentRegister(models.TransientModel):
+    _name = 'account.payment.register'
+    _inherit = ['account.payment.register', 'jin.backdate.wizard.mixin']
+
+    def _jin_backdate_sources(self):
+        return self.line_ids.move_id
+
+    def _create_payments(self):
+        # Paying backdated invoices / bills: the payment takes the backdate and reference
+        # entered in the popup (pre-filled with the latest invoice's).
+        return super(AccountPaymentRegister, self.with_context(**self._jin_backdate_context()))._create_payments()
+
+
+class AccountMoveReversal(models.TransientModel):
+    _name = 'account.move.reversal'
+    _inherit = ['account.move.reversal', 'jin.backdate.wizard.mixin']
+
+    def _jin_backdate_sources(self):
+        return self.move_ids
+
+    def reverse_moves(self, is_modify=False):
+        return super(AccountMoveReversal, self.with_context(**self._jin_backdate_context())).reverse_moves(is_modify=is_modify)
+
+
+class StockReturnPicking(models.TransientModel):
+    _name = 'stock.return.picking'
+    _inherit = ['stock.return.picking', 'jin.backdate.wizard.mixin']
+
+    def _jin_backdate_sources(self):
+        return self.picking_id
+
+    def create_returns(self):
+        return super(StockReturnPicking, self.with_context(**self._jin_backdate_context())).create_returns()
+
+
+class BackdatePrompt(models.TransientModel):
+    """Popup asked before a button that has none of its own (Create Bill)."""
+    _name = 'jin.backdate.prompt'
+    _inherit = 'jin.backdate.wizard.mixin'
+    _description = 'Back Date Entries: ask the backdate'
+
+    res_model = fields.Char(required=True)
+    res_ids = fields.Char(required=True)
+    method = fields.Char(required=True)
+
+    def _jin_backdate_sources(self):
+        ids = [int(i) for i in (self.res_ids or '').split(',') if i]
+        return self.env[self.res_model].browse(ids) if self.res_model else self.env['account.move']
+
+    def action_confirm(self):
+        self.ensure_one()
+        records = self._jin_backdate_sources().with_context(
+            jin_backdate_prompted=True, **self._jin_backdate_context())
+        return getattr(records, self.method)()
+
+    @api.model
+    def jin_open(self, records, method, title):
+        prompt = self.create({'res_model': records._name, 'res_ids': ','.join(map(str, records.ids)),
+                              'method': method})
+        return {'type': 'ir.actions.act_window', 'name': title, 'res_model': self._name,
+                'res_id': prompt.id, 'view_mode': 'form', 'target': 'new'}

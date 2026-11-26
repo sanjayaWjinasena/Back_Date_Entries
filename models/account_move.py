@@ -1,6 +1,6 @@
 from odoo import models
 
-from .backdate_mixin import CTX_KEY, CTX_REF, set_create_date, to_ctx
+from .backdate_mixin import CTX_REF, set_create_date
 
 
 class AccountMove(models.Model):
@@ -50,17 +50,3 @@ class AccountMove(models.Model):
                or self.ref or self.name)
         self.sudo().write({'jin_backdate': value, 'jin_backdate_ref': ref})
 
-
-class AccountPaymentRegister(models.TransientModel):
-    _inherit = 'account.payment.register'
-
-    def _create_payments(self):
-        # Paying backdated invoices / bills: the payment takes their backdate and reference
-        # (the latest one when several are paid together; a payment cannot predate them).
-        invoices = self.line_ids.move_id.sudo().filtered('jin_backdate')
-        if not invoices:
-            return super()._create_payments()
-        latest = invoices.sorted('jin_backdate')[-1]
-        return super(AccountPaymentRegister, self.with_context(**{
-            CTX_KEY: to_ctx(latest.jin_backdate), CTX_REF: latest.jin_backdate_ref,
-        }))._create_payments()

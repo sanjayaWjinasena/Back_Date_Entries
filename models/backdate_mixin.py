@@ -153,9 +153,16 @@ class BackdateMixin(models.AbstractModel):
         return False
 
     def _jin_inherit_parent_backdate(self):
+        chosen = ctx_backdate(self.env)            # entered in a popup (Return, Reverse...)
+        chosen_ref = self.env.context.get(CTX_REF)
         for record in self.filtered(lambda r: not r.sudo().jin_backdate):
             parent = record._jin_backdate_parent()
-            if parent:
+            if not parent:
+                continue
+            if chosen:
+                record.sudo().write({'jin_backdate': chosen,
+                                     'jin_backdate_ref': chosen_ref or parent.jin_backdate_ref})
+            else:
                 parent._jin_propagate_backdate(record, parent.jin_backdate)
 
     @api.model_create_multi

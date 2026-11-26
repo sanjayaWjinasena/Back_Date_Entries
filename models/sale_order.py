@@ -1,6 +1,6 @@
 from odoo import models
 
-from .backdate_mixin import GROUP, set_create_date
+from .backdate_mixin import CTX_REF, GROUP, ctx_backdate, set_create_date
 
 SALE_ORIGIN_TARGETS = (
     ('stock.picking', 'origin'),
@@ -45,9 +45,9 @@ class SaleOrder(models.Model):
 
     def _prepare_invoice(self):
         vals = super()._prepare_invoice()
-        value = self._jin_backdate_value()
+        value = ctx_backdate(self.env) or self._jin_backdate_value()   # popup value first
         if value and self.env.user.has_group(GROUP):
             vals['jin_backdate'] = value
-            vals['jin_backdate_ref'] = self.sudo().jin_backdate_ref
+            vals['jin_backdate_ref'] = self.env.context.get(CTX_REF) or self.sudo().jin_backdate_ref
         return vals
 

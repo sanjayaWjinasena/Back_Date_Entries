@@ -1,6 +1,6 @@
-from odoo import models
+from odoo import _, models
 
-from .backdate_mixin import GROUP, set_create_date
+from .backdate_mixin import CTX_REF, GROUP, ctx_backdate, set_create_date
 
 PURCHASE_ORIGIN_TARGETS = (
     ('stock.picking', 'origin'),
@@ -45,9 +45,16 @@ class PurchaseOrder(models.Model):
 
     def _prepare_invoice(self):
         vals = super()._prepare_invoice()
-        value = self._jin_backdate_value()
+        value = ctx_backdate(self.env) or self._jin_backdate_value()   # popup value first
         if value and self.env.user.has_group(GROUP):
             vals['jin_backdate'] = value
-            vals['jin_backdate_ref'] = self.sudo().jin_backdate_ref
+            vals['jin_backdate_ref'] = self.env.context.get(CTX_REF) or self.sudo().jin_backdate_ref
         return vals
+
+    def action_create_invoice(self):
+        # Create Bill on a backdated order: ask the bill's backdate and reference first.
+        if not self.env.context.get('jin_backdate_prompted') \
+                and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+            return self.env['jin.backdate.prompt'].jin_open(self, 'action_create_invoice', _('Backdate the bill'))
+        return super().action_create_invoice()
 
