@@ -1,6 +1,8 @@
 from collections import defaultdict
 
-from odoo import models
+from odoo import _, models
+
+from .backdate_mixin import CTX_REF, GROUP, ctx_backdate
 
 
 class TransferOrder(models.Model):
@@ -18,9 +20,13 @@ class TransferOrder(models.Model):
             self, lambda o: o.scheduled_date, ('company_id',))
 
     def action_accept(self):
+        # Accept on a backdated request: ask the date + reference of the dispatch leg first.
+        if not self.env.context.get('jin_backdate_prompted')                 and self.sudo().filtered('jin_backdate') and self.env.user.has_group(GROUP):
+            return self.env['jin.backdate.prompt'].jin_open(
+                self, 'action_accept', _('Backdate the dispatch'))
         # Check the source stock on the backdate (and every later day) before Accept.
         for order in self:
-            value = order._jin_backdate_value()
+            value = ctx_backdate(self.env) or order._jin_backdate_value()
             if not value:
                 continue
             need = defaultdict(float)
@@ -35,8 +41,26 @@ class TransferOrder(models.Model):
     def _jin_create_leg(self, leg, src, dest, items, user, reserve):
         # Every leg (out, in-transit, in) of a backdated order is a backdated transfer with
         # the order's date and reference, so its stock moves and valuation get that date.
+        # The date entered in the popup (Accept, or Validate of the previous leg) wins.
         picking = super()._jin_create_leg(leg, src, dest, items, user, reserve)
-        value = self._jin_backdate_value()
-        if value and picking:
-            self._jin_propagate_backdate(picking, value)
+        value = ctx_backdate(self.env) or self._jin_backdate_value()
+        if value and picking and not picking.sudo().jin_backdate:
+            picking.sudo().write({
+                'jin_backdate': value,
+                'jin_backdate_ref': self.env.context.get(CTX_REF) or self.sudo().jin_backdate_ref})
         return picking
+
+
+class StockPickingTransferLeg(models.Model):
+    _inherit = 'stock.picking'
+
+    def button_validate(self):
+        # Validating a backdated dispatch / in-transit leg creates the next leg: ask its date
+        # + reference first (the legs usually move on different days).
+        ctx = self.env.context
+        legs = self.filtered(lambda p: p.jin_transfer_order_id and p.jin_to_leg in ('out', 'transit')
+                             and p.state not in ('done', 'cancel') and p.sudo().jin_backdate)
+        if len(self) == 1 and legs and not ctx.get('jin_backdate_prompted')                 and self.env.user.has_group(GROUP):
+            title = _('Backdate the in-transit leg') if self.jin_to_leg == 'out'                 else _('Backdate the receipt leg')
+            return self.env['jin.backdate.prompt'].jin_open(self, 'button_validate', title)
+        return super().button_validate()
