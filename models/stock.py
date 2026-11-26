@@ -26,6 +26,14 @@ class StockMove(models.Model):
         if not value:
             return super()._action_done(cancel_backorder=cancel_backorder)
         self._jin_check_backdated_stock(value)
+        # Reference first: the valuation journal entries posted inside super() read it.
+        ctx_ref = self.env.context.get(CTX_REF)
+        for move in self.filtered(lambda m: not m.jin_backdate_ref):
+            source = move._jin_source_document()
+            ref = (source and 'jin_backdate_ref' in source._fields
+                   and source.sudo().jin_backdate_ref) or ctx_ref
+            if ref:
+                move.jin_backdate_ref = ref
         day = fields.Date.context_today(self, timestamp=value)
         # force_period_date dates the valuation journal entries (stock_account).
         moves = super(StockMove, self.with_context(force_period_date=day))._action_done(
