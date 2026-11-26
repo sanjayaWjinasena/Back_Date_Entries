@@ -59,8 +59,14 @@ class BackdateMixin(models.AbstractModel):
     @api.depends_context('company')
     def _compute_jin_backdate_from(self):
         for record in self:
-            company = record['company_id'] if 'company_id' in record._fields else False
-            record.jin_backdate_from = (company or self.env.company).jin_backdate_from
+            record.jin_backdate_from = record._jin_company().jin_backdate_from
+
+    def _jin_company(self):
+        """The record's company. Purchase / material requests have no company_id field."""
+        for fname in ('company_id', 'x_studio_company_id'):
+            if fname in self._fields and self[:1][fname]:
+                return self[:1][fname]
+        return self.env.company
 
     def _jin_backdate_limit_date(self):
         """The day the record was really entered; Backdate To must be before it."""
@@ -77,7 +83,7 @@ class BackdateMixin(models.AbstractModel):
                 raise ValidationError(_(
                     'Backdate Reference is required when Backdate To is set: enter the old ERP '
                     'reference or sequence number of this transaction.'))
-            earliest = (record.company_id or self.env.company).jin_backdate_from
+            earliest = record._jin_company().jin_backdate_from
             day_in_sri_lanka = pytz.utc.localize(record.jin_backdate).astimezone(SRI_LANKA).date()
             if earliest and day_in_sri_lanka < earliest:
                 raise ValidationError(_(
