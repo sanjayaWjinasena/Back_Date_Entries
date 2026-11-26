@@ -101,6 +101,23 @@ class StockReturnPicking(models.TransientModel):
         return super(StockReturnPicking, self.with_context(**self._jin_backdate_context())).create_returns()
 
 
+class MrpProductionBackorder(models.TransientModel):
+    _name = 'mrp.production.backorder'
+    _inherit = ['mrp.production.backorder', 'jin.backdate.wizard.mixin']
+
+    def _jin_backdate_sources(self):
+        return self.mrp_production_ids
+
+    def action_backorder(self):
+        # The entered date goes to the backorder MOs only; what is produced now keeps the
+        # MO's own backdate.
+        ctx = self._jin_backdate_context()
+        if ctx:
+            self = self.with_context(jin_backdate_backorder=ctx[CTX_KEY],
+                                     jin_backdate_backorder_ref=ctx[CTX_REF])
+        return super(MrpProductionBackorder, self).action_backorder()
+
+
 class BackdatePrompt(models.TransientModel):
     """Popup asked before a button that has none of its own (Create Bill)."""
     _name = 'jin.backdate.prompt'

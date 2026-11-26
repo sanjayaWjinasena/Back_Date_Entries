@@ -120,7 +120,9 @@ class PurchaseOrder(models.Model):
     _jin_backdate_parents = ('x_studio_created_from_pr_no', 'x_studio_created_from_cp_no',
                              'order_line.x_request_id', 'order_line.x_studio_cash_purchase_request',
                              'order_line.move_dest_ids.group_id.sale_id',
-                             'order_line.sale_line_id.order_id')
+                             'order_line.sale_line_id.order_id',
+                             # components bought for a backdated manufacturing order
+                             'order_line.move_dest_ids.raw_material_production_id')
 
 
 class PurchaseOrderLine(models.Model):

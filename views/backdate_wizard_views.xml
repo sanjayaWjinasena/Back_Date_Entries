@@ -69,6 +69,39 @@
         </field>
     </record>
 
+    <record id="view_mrp_production_backorder_backdate" model="ir.ui.view">
+        <field name="name">mrp.production.backorder.form.jinasena.backdate</field>
+        <field name="model">mrp.production.backorder</field>
+        <field name="inherit_id" ref="mrp.view_mrp_production_backorder_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//footer" position="before">
+                <field name="jin_backdate_show" invisible="1"/>
+                <field name="jin_backdate_from" invisible="1"/>
+                <group string="Backdate the backorder" invisible="not jin_backdate_show"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries">
+                    <field name="jin_backdate" widget="jin_backdate" required="jin_backdate_show"/>
+                    <field name="jin_backdate_ref" required="jin_backdate_show"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Scrap dialog opened from a manufacturing order -->
+    <record id="stock_scrap_form_view2_backdate" model="ir.ui.view">
+        <field name="name">stock.scrap.form2.jinasena.backdate</field>
+        <field name="model">stock.scrap</field>
+        <field name="inherit_id" ref="stock.stock_scrap_form_view2"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='scrap_location_id']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" required="jin_backdate"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+            </xpath>
+        </field>
+    </record>
+
     <!-- Popup asked before Create Bill on a backdated purchase order -->
     <record id="view_jin_backdate_prompt_form" model="ir.ui.view">
         <field name="name">jin.backdate.prompt.form</field>
