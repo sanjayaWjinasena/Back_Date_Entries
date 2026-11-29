@@ -5,6 +5,7 @@ popup: a Backdate section is added there, pre-filled from the backdated source. 
 (purchases) opens no popup, so jin.backdate.prompt asks first. What the user enters goes to
 the new documents through the context (CTX_KEY / CTX_REF), instead of the source's values.
 """
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
@@ -12,25 +13,33 @@ from .backdate_mixin import CTX_KEY, CTX_REF, to_ctx
 
 
 class BackdateWizardMixin(models.AbstractModel):
-    _name = 'jin.backdate.wizard.mixin'
-    _description = 'Back Date Entries: backdate asked in a popup'
+    _name = "jin.backdate.wizard.mixin"
+    _description = "Back Date Entries: backdate asked in a popup"
 
-    jin_backdate_show = fields.Boolean(compute='_compute_jin_backdate_show')
-    jin_backdate = fields.Datetime(string='Backdate To', compute='_compute_jin_backdate_defaults',
-                                   store=True, readonly=False)
-    jin_backdate_ref = fields.Char(string='Backdate Reference', compute='_compute_jin_backdate_defaults',
-                                   store=True, readonly=False)
-    jin_backdate_from = fields.Date(compute='_compute_jin_backdate_show')
+    jin_backdate_show = fields.Boolean(compute="_compute_jin_backdate_show")
+    jin_backdate = fields.Datetime(
+        string="Backdate To",
+        compute="_compute_jin_backdate_defaults",
+        store=True,
+        readonly=False,
+    )
+    jin_backdate_ref = fields.Char(
+        string="Backdate Reference",
+        compute="_compute_jin_backdate_defaults",
+        store=True,
+        readonly=False,
+    )
+    jin_backdate_from = fields.Date(compute="_compute_jin_backdate_show")
 
     def _jin_backdate_sources(self):
         """The documents the popup creates from (overridden per wizard)."""
-        return self.env['account.move']
+        return self.env["account.move"]
 
     def _jin_backdated_sources(self):
         sources = self._jin_backdate_sources().sudo()
-        if 'jin_backdate' not in sources._fields:
+        if "jin_backdate" not in sources._fields:
             return sources.browse()
-        return sources.filtered('jin_backdate')
+        return sources.filtered("jin_backdate")
 
     def _compute_jin_backdate_show(self):
         for wizard in self:
@@ -41,7 +50,7 @@ class BackdateWizardMixin(models.AbstractModel):
     def _compute_jin_backdate_defaults(self):
         for wizard in self:
             backdated = wizard._jin_backdated_sources()
-            latest = backdated.sorted('jin_backdate')[-1:] if backdated else backdated
+            latest = backdated.sorted("jin_backdate")[-1:] if backdated else backdated
             wizard.jin_backdate = latest.jin_backdate if latest else False
             wizard.jin_backdate_ref = latest.jin_backdate_ref if latest else False
 
@@ -50,25 +59,31 @@ class BackdateWizardMixin(models.AbstractModel):
         self.ensure_one()
         if not (self.jin_backdate_show and self.jin_backdate):
             return {}
-        if not (self.jin_backdate_ref or '').strip():
-            raise UserError(_('Enter the Backdate Reference (old ERP number) for the new documents.'))
+        if not (self.jin_backdate_ref or "").strip():
+            raise UserError(
+                _(
+                    "Enter the Backdate Reference (old ERP number) for the new documents."
+                )
+            )
         return {CTX_KEY: to_ctx(self.jin_backdate), CTX_REF: self.jin_backdate_ref}
 
 
 class SaleAdvancePaymentInv(models.TransientModel):
-    _name = 'sale.advance.payment.inv'
-    _inherit = ['sale.advance.payment.inv', 'jin.backdate.wizard.mixin']
+    _name = "sale.advance.payment.inv"
+    _inherit = ["sale.advance.payment.inv", "jin.backdate.wizard.mixin"]
 
     def _jin_backdate_sources(self):
         return self.sale_order_ids
 
     def create_invoices(self):
-        return super(SaleAdvancePaymentInv, self.with_context(**self._jin_backdate_context())).create_invoices()
+        return super(
+            SaleAdvancePaymentInv, self.with_context(**self._jin_backdate_context())
+        ).create_invoices()
 
 
 class AccountPaymentRegister(models.TransientModel):
-    _name = 'account.payment.register'
-    _inherit = ['account.payment.register', 'jin.backdate.wizard.mixin']
+    _name = "account.payment.register"
+    _inherit = ["account.payment.register", "jin.backdate.wizard.mixin"]
 
     def _jin_backdate_sources(self):
         return self.line_ids.move_id
@@ -76,34 +91,40 @@ class AccountPaymentRegister(models.TransientModel):
     def _create_payments(self):
         # Paying backdated invoices / bills: the payment takes the backdate and reference
         # entered in the popup (pre-filled with the latest invoice's).
-        return super(AccountPaymentRegister, self.with_context(**self._jin_backdate_context()))._create_payments()
+        return super(
+            AccountPaymentRegister, self.with_context(**self._jin_backdate_context())
+        )._create_payments()
 
 
 class AccountMoveReversal(models.TransientModel):
-    _name = 'account.move.reversal'
-    _inherit = ['account.move.reversal', 'jin.backdate.wizard.mixin']
+    _name = "account.move.reversal"
+    _inherit = ["account.move.reversal", "jin.backdate.wizard.mixin"]
 
     def _jin_backdate_sources(self):
         return self.move_ids
 
     def reverse_moves(self, is_modify=False):
-        return super(AccountMoveReversal, self.with_context(**self._jin_backdate_context())).reverse_moves(is_modify=is_modify)
+        return super(
+            AccountMoveReversal, self.with_context(**self._jin_backdate_context())
+        ).reverse_moves(is_modify=is_modify)
 
 
 class StockReturnPicking(models.TransientModel):
-    _name = 'stock.return.picking'
-    _inherit = ['stock.return.picking', 'jin.backdate.wizard.mixin']
+    _name = "stock.return.picking"
+    _inherit = ["stock.return.picking", "jin.backdate.wizard.mixin"]
 
     def _jin_backdate_sources(self):
         return self.picking_id
 
     def create_returns(self):
-        return super(StockReturnPicking, self.with_context(**self._jin_backdate_context())).create_returns()
+        return super(
+            StockReturnPicking, self.with_context(**self._jin_backdate_context())
+        ).create_returns()
 
 
 class MrpProductionBackorder(models.TransientModel):
-    _name = 'mrp.production.backorder'
-    _inherit = ['mrp.production.backorder', 'jin.backdate.wizard.mixin']
+    _name = "mrp.production.backorder"
+    _inherit = ["mrp.production.backorder", "jin.backdate.wizard.mixin"]
 
     def _jin_backdate_sources(self):
         return self.mrp_production_ids
@@ -113,42 +134,64 @@ class MrpProductionBackorder(models.TransientModel):
         # MO's own backdate.
         ctx = self._jin_backdate_context()
         if ctx:
-            self = self.with_context(jin_backdate_backorder=ctx[CTX_KEY],
-                                     jin_backdate_backorder_ref=ctx[CTX_REF])
-        return super(MrpProductionBackorder, self).action_backorder()
+            self = self.with_context(
+                jin_backdate_backorder=ctx[CTX_KEY],
+                jin_backdate_backorder_ref=ctx[CTX_REF],
+            )
+        return super().action_backorder()
 
 
 class BackdatePrompt(models.TransientModel):
     """Popup asked before a button that has none of its own (Create Bill)."""
-    _name = 'jin.backdate.prompt'
-    _inherit = 'jin.backdate.wizard.mixin'
-    _description = 'Back Date Entries: ask the backdate'
+
+    _name = "jin.backdate.prompt"
+    _inherit = "jin.backdate.wizard.mixin"
+    _description = "Back Date Entries: ask the backdate"
 
     res_model = fields.Char(required=True)
     res_ids = fields.Char(required=True)
     method = fields.Char(required=True)
     # Studio-made buttons (Create RFQ on a Purchase Request, Create Transfer on a Material
     # Request) are server actions, not methods: the prompt runs the action instead.
-    server_action_id = fields.Many2one('ir.actions.server', ondelete='cascade')
+    server_action_id = fields.Many2one("ir.actions.server", ondelete="cascade")
 
     def _jin_backdate_sources(self):
-        ids = [int(i) for i in (self.res_ids or '').split(',') if i]
-        return self.env[self.res_model].browse(ids) if self.res_model else self.env['account.move']
+        ids = [int(i) for i in (self.res_ids or "").split(",") if i]
+        return (
+            self.env[self.res_model].browse(ids)
+            if self.res_model
+            else self.env["account.move"]
+        )
 
     def action_confirm(self):
         self.ensure_one()
         records = self._jin_backdate_sources().with_context(
-            jin_backdate_prompted=True, **self._jin_backdate_context())
+            jin_backdate_prompted=True, **self._jin_backdate_context()
+        )
         if self.server_action_id:
             return self.server_action_id.with_context(
-                records.env.context, active_model=records._name, active_id=records[:1].id,
-                active_ids=records.ids).run()
+                records.env.context,
+                active_model=records._name,
+                active_id=records[:1].id,
+                active_ids=records.ids,
+            ).run()
         return getattr(records, self.method)()
 
     @api.model
     def jin_open(self, records, method, title, server_action=None):
-        prompt = self.create({'res_model': records._name, 'res_ids': ','.join(map(str, records.ids)),
-                              'method': method,
-                              'server_action_id': server_action.id if server_action else False})
-        return {'type': 'ir.actions.act_window', 'name': title, 'res_model': self._name,
-                'res_id': prompt.id, 'view_mode': 'form', 'target': 'new'}
+        prompt = self.create(
+            {
+                "res_model": records._name,
+                "res_ids": ",".join(map(str, records.ids)),
+                "method": method,
+                "server_action_id": server_action.id if server_action else False,
+            }
+        )
+        return {
+            "type": "ir.actions.act_window",
+            "name": title,
+            "res_model": self._name,
+            "res_id": prompt.id,
+            "view_mode": "form",
+            "target": "new",
+        }

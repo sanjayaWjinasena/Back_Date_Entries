@@ -6,27 +6,27 @@ from odoo import _, api, models
 
 _logger = logging.getLogger(__name__)
 
-NUMBERED = re.compile(r'^(.*?)(\d+)$')
+NUMBERED = re.compile(r"^(.*?)(\d+)$")
 
 # Texts Odoo builds as "<document number> - <product>" when it values stock (journal entry
 # reference, journal item label, valuation layer description). They follow a renumbering.
 PREFIX_TARGETS = (
-    ('account.move', 'ref'),
-    ('account.move.line', 'name'),
-    ('stock.valuation.layer', 'description'),
+    ("account.move", "ref"),
+    ("account.move.line", "name"),
+    ("stock.valuation.layer", "description"),
 )
-PREFIX_SEP = ' - '
+PREFIX_SEP = " - "
 
 
 def _like_escape(text):
-    return text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 FAR_FUTURE = datetime.datetime.max
 
 
 def _number(record):
-    match = NUMBERED.match(record.name or '')
+    match = NUMBERED.match(record.name or "")
     return int(match.group(2)) if match else 0
 
 
@@ -40,8 +40,9 @@ def _as_datetime(value):
 
 class BackdateResequence(models.AbstractModel):
     """Put numbers back into date order after a backdated record lands between others."""
-    _name = 'jin.backdate.resequence'
-    _description = 'Back Date Entries: renumbering'
+
+    _name = "jin.backdate.resequence"
+    _description = "Back Date Entries: renumbering"
 
     # ------------------------------------------------------------------ accounting
     @api.model
@@ -50,9 +51,9 @@ class BackdateResequence(models.AbstractModel):
         try:
             with self.env.cr.savepoint():
                 self._jin_resequence_moves_inner(moves)
-        except Exception as error:  # noqa: BLE001 - renumbering must not stop a posting/validation
-            _logger.exception('Back Date Entries: journal renumbering failed')
-            self._jin_note(moves.sudo(), _('Numbers were not reordered: %s', error))
+        except Exception as error:
+            _logger.exception("Back Date Entries: journal renumbering failed")
+            self._jin_note(moves.sudo(), _("Numbers were not reordered: %s", error))
 
     @api.model
     def _jin_resequence_moves_inner(self, moves):
@@ -62,63 +63,90 @@ class BackdateResequence(models.AbstractModel):
         done directly: creating the wizard from code left its required First New Sequence
         empty and broke transfer validation.
         """
-        Move = self.env['account.move'].sudo()
-        moves = moves.sudo().filtered(lambda m: m.state == 'posted' and m.sequence_prefix)
+        Move = self.env["account.move"].sudo()
+        moves = moves.sudo().filtered(
+            lambda m: m.state == "posted" and m.sequence_prefix
+        )
         done = set()
-        for move in moves.sorted('date'):
+        for move in moves.sorted("date"):
             key = (move.journal_id.id, move.sequence_prefix)
             if key in done:
                 continue
             done.add(key)
-            group = moves.filtered(lambda m: (m.journal_id.id, m.sequence_prefix) == key)
+            group = moves.filtered(
+                lambda m: (m.journal_id.id, m.sequence_prefix) == key
+            )
             if move.journal_id.restrict_mode_hash_table:
-                self._jin_note(group, _('Not renumbered: journal %s is locked with a hash, so its '
-                                        'numbers cannot change.', move.journal_id.display_name))
+                self._jin_note(
+                    group,
+                    _(
+                        "Not renumbered: journal %s is locked with a hash, so its "
+                        "numbers cannot change.",
+                        move.journal_id.display_name,
+                    ),
+                )
                 continue
-            domain = [('journal_id', '=', key[0]), ('sequence_prefix', '=', key[1]),
-                      ('state', '=', 'posted')]
-            later = Move.search(domain + [('date', '>=', min(group.mapped('date')))])
+            domain = [
+                ("journal_id", "=", key[0]),
+                ("sequence_prefix", "=", key[1]),
+                ("state", "=", "posted"),
+            ]
+            later = Move.search(domain + [("date", ">=", min(group.mapped("date")))])
             if len(later) < 2:
                 continue
-            first_number = min(later.mapped('sequence_number'))
-            pool = Move.search(domain + [('sequence_number', '>=', first_number)])
+            first_number = min(later.mapped("sequence_number"))
+            pool = Move.search(domain + [("sequence_number", ">=", first_number)])
             by_number = pool.sorted(lambda m: (m.sequence_number, m.id))
             by_date = pool.sorted(lambda m: (m.date, m.sequence_number, m.id))
             if by_number.ids == by_date.ids:
                 continue
             old_names = {m.id: m.name for m in pool}
-            names = by_number.mapped('name')
+            names = by_number.mapped("name")
             new_names = {m.id: n for m, n in zip(by_date, names) if m.name != n}
             changed = pool.filtered(lambda m: m.id in new_names)
             try:
                 with self.env.cr.savepoint():
-                    changed.name = '/'
-                    changed.flush_recordset(['name'])
+                    changed.name = "/"
+                    changed.flush_recordset(["name"])
                     for move in changed:
                         move.name = new_names[move.id]
                     changed.flush_recordset()
             except Exception as error:  # noqa: BLE001
-                self._jin_note(group, _('Numbers were not reordered: %s', error))
+                self._jin_note(group, _("Numbers were not reordered: %s", error))
                 continue
             self._jin_note_renames(changed, old_names)
 
     # ------------------------------------------------------------------ other documents
     @api.model
-    def _jin_reshuffle(self, records, date_of, scope_fields=('company_id',), origin_targets=(),
-                       number_field='name'):
+    def _jin_reshuffle(
+        self,
+        records,
+        date_of,
+        scope_fields=("company_id",),
+        origin_targets=(),
+        number_field="name",
+    ):
         """Renumber into date order. Never blocks the save / confirmation / validation."""
         if not records:
             return
         try:
             with self.env.cr.savepoint():
-                self._jin_reshuffle_inner(records, date_of, scope_fields, origin_targets, number_field)
-        except Exception as error:  # noqa: BLE001 - renumbering must not stop the operation
-            _logger.exception('Back Date Entries: renumbering %s failed', records._name)
-            self._jin_note(records.sudo(), _('Numbers were not reordered: %s', error))
+                self._jin_reshuffle_inner(
+                    records, date_of, scope_fields, origin_targets, number_field
+                )
+        except Exception as error:
+            _logger.exception("Back Date Entries: renumbering %s failed", records._name)
+            self._jin_note(records.sudo(), _("Numbers were not reordered: %s", error))
 
     @api.model
-    def _jin_reshuffle_inner(self, records, date_of, scope_fields=('company_id',), origin_targets=(),
-                             number_field='name'):
+    def _jin_reshuffle_inner(
+        self,
+        records,
+        date_of,
+        scope_fields=("company_id",),
+        origin_targets=(),
+        number_field="name",
+    ):
         """Give the numbers of records from the backdate onwards back out in date order.
 
         :param records: the backdated records just confirmed / validated
@@ -133,12 +161,12 @@ class BackdateResequence(models.AbstractModel):
         Model = self.env[records._name].sudo()
 
         def num(r):
-            m = NUMBERED.match(r[fname] or '')
+            m = NUMBERED.match(r[fname] or "")
             return int(m.group(2)) if m else 0
 
         done = set()
         for record in records.sudo():
-            match = NUMBERED.match(record[fname] or '')
+            match = NUMBERED.match(record[fname] or "")
             if not match:
                 continue
             prefix, digits = match.group(1), match.group(2)
@@ -147,14 +175,23 @@ class BackdateResequence(models.AbstractModel):
                 continue
             done.add(key)
 
-            like = prefix.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
-            domain = [(fname, '=like', like)] + [(f, '=', record[f].id) for f in scope_fields]
+            like = (
+                prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                + "%"
+            )
+            domain = [(fname, "=like", like)] + [
+                (f, "=", record[f].id) for f in scope_fields
+            ]
 
             def same_series(r, prefix=prefix, size=len(digits)):
-                m = NUMBERED.match(r[fname] or '')
+                m = NUMBERED.match(r[fname] or "")
                 return bool(m) and m.group(1) == prefix and len(m.group(2)) == size
 
-            series = Model.with_context(active_test=False).search(domain).filtered(same_series)
+            series = (
+                Model.with_context(active_test=False)
+                .search(domain)
+                .filtered(same_series)
+            )
             mine = series.filtered(lambda r: r.id in records.ids)
             start = min((_as_datetime(date_of(r)) for r in mine), default=FAR_FUTURE)
             later = series.filtered(lambda r: _as_datetime(date_of(r)) >= start)
@@ -177,10 +214,17 @@ class BackdateResequence(models.AbstractModel):
             for record_changed in changed:
                 old = old_names[record_changed.id]
                 for model_name, field_name in origin_targets:
-                    if model_name not in self.env or field_name not in self.env[model_name]._fields:
+                    if (
+                        model_name not in self.env
+                        or field_name not in self.env[model_name]._fields
+                    ):
                         continue
-                    hits = self.env[model_name].sudo().with_context(active_test=False).search(
-                        [(field_name, '=', old)])
+                    hits = (
+                        self.env[model_name]
+                        .sudo()
+                        .with_context(active_test=False)
+                        .search([(field_name, "=", old)])
+                    )
                     if hits:
                         copies.append((hits, field_name, new_names[record_changed.id]))
             prefixed = []
@@ -189,14 +233,31 @@ class BackdateResequence(models.AbstractModel):
                 for model_name, field_name in PREFIX_TARGETS:
                     if model_name not in self.env:
                         continue
-                    hits = self.env[model_name].sudo().with_context(active_test=False).search(
-                        [(field_name, '=like', _like_escape(old + PREFIX_SEP) + '%')])
+                    hits = (
+                        self.env[model_name]
+                        .sudo()
+                        .with_context(active_test=False)
+                        .search(
+                            [
+                                (
+                                    field_name,
+                                    "=like",
+                                    _like_escape(old + PREFIX_SEP) + "%",
+                                )
+                            ]
+                        )
+                    )
                     if hits:
-                        prefixed.append((hits, field_name, old, new_names[record_changed.id]))
+                        prefixed.append(
+                            (hits, field_name, old, new_names[record_changed.id])
+                        )
 
             # Two steps through temporary numbers, so unique constraints never clash.
             for record_changed in changed:
-                record_changed[fname] = '%s~%s' % (old_names[record_changed.id], record_changed.id)
+                record_changed[fname] = "%s~%s" % (
+                    old_names[record_changed.id],
+                    record_changed.id,
+                )
             changed.flush_recordset([fname])
             for record_changed in changed:
                 record_changed[fname] = new_names[record_changed.id]
@@ -204,22 +265,29 @@ class BackdateResequence(models.AbstractModel):
                 hits.write({field_name: new})
             for hits, field_name, old, new in prefixed:
                 for hit in hits:
-                    hit[field_name] = new + hit[field_name][len(old):]
+                    hit[field_name] = new + hit[field_name][len(old) :]
             self._jin_note_renames(changed, old_names, fname)
 
     # ------------------------------------------------------------------ notes
     @api.model
     def _jin_note(self, records, body):
         for record in records:
-            if hasattr(record, 'message_post'):
+            if hasattr(record, "message_post"):
                 record.message_post(body=body)
             else:
-                _logger.info('%s %s: %s', record._name, record.id, body)
+                _logger.info("%s %s: %s", record._name, record.id, body)
 
     @api.model
-    def _jin_note_renames(self, records, old_names, fname='name'):
+    def _jin_note_renames(self, records, old_names, fname="name"):
         for record in records:
             old = old_names.get(record.id)
             if old and old != record[fname]:
-                self._jin_note(record, _('Renumbered from %(old)s to %(new)s so the numbers follow '
-                                         'the dates (Back Date Entries).', old=old, new=record[fname]))
+                self._jin_note(
+                    record,
+                    _(
+                        "Renumbered from %(old)s to %(new)s so the numbers follow "
+                        "the dates (Back Date Entries).",
+                        old=old,
+                        new=record[fname],
+                    ),
+                )

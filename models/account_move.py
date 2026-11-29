@@ -4,37 +4,49 @@ from .backdate_mixin import CTX_REF, set_create_date
 
 
 class AccountMove(models.Model):
-    _name = 'account.move'
-    _inherit = ['account.move', 'jin.backdate.mixin']
+    _name = "account.move"
+    _inherit = ["account.move", "jin.backdate.mixin"]
 
     # A credit note / reversal of a backdated entry inherits its backdate and reference.
-    _jin_backdate_parents = ('reversed_entry_id',)
+    _jin_backdate_parents = ("reversed_entry_id",)
 
     # Link to the document behind the entry: its Reference is only text and can be out of
     # date after a renumbering; this always shows the document's current number.
     jin_source_document = fields.Reference(
-        selection='_jin_source_document_models', string='Source Document',
-        compute='_compute_jin_source_document')
+        selection="_jin_source_document_models",
+        string="Source Document",
+        compute="_compute_jin_source_document",
+    )
 
     @api.model
     def _jin_source_document_models(self):
-        models_ = [('mrp.production', 'Manufacturing Order'), ('stock.picking', 'Transfer'),
-                   ('stock.scrap', 'Scrap'), ('repair.order', 'Repair'),
-                   ('sale.order', 'Sales Order'), ('purchase.order', 'Purchase Order')]
+        models_ = [
+            ("mrp.production", "Manufacturing Order"),
+            ("stock.picking", "Transfer"),
+            ("stock.scrap", "Scrap"),
+            ("repair.order", "Repair"),
+            ("sale.order", "Sales Order"),
+            ("purchase.order", "Purchase Order"),
+        ]
         return [(m, label) for m, label in models_ if m in self.env]
 
-    @api.depends('stock_move_id', 'line_ids')
+    @api.depends("stock_move_id", "line_ids")
     def _compute_jin_source_document(self):
         allowed = dict(self._jin_source_document_models())
         for move in self:
             sudo = move.sudo()
-            doc = sudo.stock_move_id._jin_source_document() if sudo.stock_move_id else False
-            if not doc and 'sale_line_ids' in sudo.line_ids._fields:
+            doc = (
+                sudo.stock_move_id._jin_source_document()
+                if sudo.stock_move_id
+                else False
+            )
+            if not doc and "sale_line_ids" in sudo.line_ids._fields:
                 doc = sudo.line_ids.sale_line_ids.order_id[:1]
-            if not doc and 'purchase_line_id' in sudo.line_ids._fields:
+            if not doc and "purchase_line_id" in sudo.line_ids._fields:
                 doc = sudo.line_ids.purchase_line_id.order_id[:1]
-            move.jin_source_document = '%s,%s' % (doc._name, doc.id) \
-                if doc and doc._name in allowed else False
+            move.jin_source_document = (
+                "%s,%s" % (doc._name, doc.id) if doc and doc._name in allowed else False
+            )
 
     def _post(self, soft=True):
         backdates = {}
@@ -46,9 +58,9 @@ class AccountMove(models.Model):
             day = move._jin_local_date(value)
             vals = {}
             if move.is_invoice(include_receipts=True) and move.invoice_date != day:
-                vals['invoice_date'] = day
+                vals["invoice_date"] = day
             if move.date != day:
-                vals['date'] = day
+                vals["date"] = day
             if vals:
                 move.write(vals)
 
@@ -60,7 +72,7 @@ class AccountMove(models.Model):
             set_create_date(move.line_ids, backdates[move.id])
             move._jin_fill_inherited_backdate(backdates[move.id])
         if backdated:
-            self.env['jin.backdate.resequence']._jin_resequence_moves(backdated)
+            self.env["jin.backdate.resequence"]._jin_resequence_moves(backdated)
         return posted
 
     def _jin_fill_inherited_backdate(self, value):
@@ -69,10 +81,12 @@ class AccountMove(models.Model):
         self.ensure_one()
         if self.sudo().jin_backdate:
             return
-        stock_move = self['stock_move_id'] if 'stock_move_id' in self._fields else False
-        ref = (self.env.context.get(CTX_REF)
-               or (stock_move and stock_move.jin_backdate_ref)
-               or (stock_move and stock_move.reference)
-               or self.ref or self.name)
-        self.sudo().write({'jin_backdate': value, 'jin_backdate_ref': ref})
-
+        stock_move = self["stock_move_id"] if "stock_move_id" in self._fields else False
+        ref = (
+            self.env.context.get(CTX_REF)
+            or (stock_move and stock_move.jin_backdate_ref)
+            or (stock_move and stock_move.reference)
+            or self.ref
+            or self.name
+        )
+        self.sudo().write({"jin_backdate": value, "jin_backdate_ref": ref})
