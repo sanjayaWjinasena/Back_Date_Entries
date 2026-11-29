@@ -125,7 +125,8 @@ class StockMove(models.Model):
         return need
 
     def _jin_check_stock_needs(self, need, value):
-        """Raise if taking `need` on `value` was not possible, or would make a later day negative."""
+        """Raise if taking `need` on `value` was not possible, or would make a later
+        day negative."""
         if not need:
             return
 
@@ -171,7 +172,8 @@ class StockMove(models.Model):
             if float_compare(balance, qty, precision_rounding=rounding) < 0:
                 problems.append(
                     _(
-                        "%(product)s in %(location)s on %(date)s: %(available)s available, "
+                        "%(product)s in %(location)s on %(date)s: %(available)s "
+                        "available, "
                         "%(needed)s needed.",
                         product=product.display_name,
                         location=location.display_name,
@@ -187,7 +189,8 @@ class StockMove(models.Model):
                 if float_compare(running, 0.0, precision_rounding=rounding) < 0:
                     problems.append(
                         _(
-                            "%(product)s in %(location)s: taking %(needed)s on %(date)s would make "
+                            "%(product)s in %(location)s: taking %(needed)s on "
+                            "%(date)s would make "
                             "stock negative on %(negative_on)s (%(running)s).",
                             product=product.display_name,
                             location=location.display_name,
@@ -209,7 +212,8 @@ class StockPicking(models.Model):
     _inherit = ["stock.picking", "jin.backdate.mixin"]
 
     def _jin_backdate_now(self):
-        """Saving Backdate To on a transfer backdates its created date, scheduled date and number."""
+        """Saving Backdate To on a transfer backdates its created date, scheduled date
+        and number."""
         for picking in self:
             value = picking.sudo().jin_backdate
             if (
@@ -223,7 +227,8 @@ class StockPicking(models.Model):
         )
 
     def button_validate(self):
-        # For backdated transfers, check the stock on the backdate first, so this message
+        # For backdated transfers, check the stock on the backdate first, so this
+        # message
         # comes before Odoo's "no quantities reserved" (nothing is reserved when today's
         # stock is gone). Uses the entered quantities, else the demand.
         for picking in self.filtered(lambda p: p.state not in ("done", "cancel")):
@@ -281,7 +286,8 @@ class StockQuant(models.Model):
             for quant in quants:
                 by_ref[quant.sudo().jin_backdate_ref] |= quant
             for ref, same_ref in by_ref.items():
-                # The reference ends up on the inventory moves (the count itself is reset).
+                # The reference ends up on the inventory moves (the count itself is
+                # reset).
                 super(
                     StockQuant,
                     same_ref.with_context(**{CTX_KEY: to_ctx(value), CTX_REF: ref}),

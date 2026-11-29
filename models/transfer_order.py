@@ -11,7 +11,8 @@ class TransferOrder(models.Model):
     _jin_backdate_parents = ("jin_return_of_id",)
 
     def _jin_backdate_now(self):
-        """Saving Backdate To on a Transfer Order backdates its created date, date and number."""
+        """Saving Backdate To on a Transfer Order backdates its created date, date and
+        number."""
         for order in self:
             value = order.sudo().jin_backdate
             if order.state == "draft" and order.scheduled_date != value:
@@ -22,7 +23,8 @@ class TransferOrder(models.Model):
         )
 
     def action_accept(self):
-        # Accept on a backdated request: ask the date + reference of the dispatch leg first.
+        # Accept on a backdated request: ask the date + reference of the dispatch leg
+        # first.
         if (
             not self.env.context.get("jin_backdate_prompted")
             and self.sudo().filtered("jin_backdate")
@@ -36,8 +38,10 @@ class TransferOrder(models.Model):
         return super().action_accept()
 
     def _jin_create_leg(self, leg, src, dest, items, user, reserve):
-        # Every leg (out, in-transit, in) of a backdated order is a backdated transfer with
-        # the order's date and reference, so its stock moves and valuation get that date.
+        # Every leg (out, in-transit, in) of a backdated order is a backdated transfer
+        # with
+        # the order's date and reference, so its stock moves and valuation get that
+        # date.
         # The date entered in the popup (Accept, or Validate of the previous leg) wins.
         picking = super()._jin_create_leg(leg, src, dest, items, user, reserve)
         value = ctx_backdate(self.env) or self._jin_backdate_value()
@@ -56,7 +60,8 @@ class StockPickingTransferLeg(models.Model):
     _inherit = "stock.picking"
 
     def button_validate(self):
-        # Validating a backdated dispatch / in-transit leg creates the next leg: ask its date
+        # Validating a backdated dispatch / in-transit leg creates the next leg: ask its
+        # date
         # + reference first (the legs usually move on different days).
         ctx = self.env.context
         legs = self.filtered(

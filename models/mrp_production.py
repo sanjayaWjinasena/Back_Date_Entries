@@ -3,7 +3,8 @@ from odoo.exceptions import UserError
 
 from .backdate_mixin import CTX_KEY, CTX_REF, GROUP, ctx_backdate, to_ctx
 
-# Backdate chosen in the Create Backorder popup, for the backorder MOs only (CTX_KEY keeps
+# Backdate chosen in the Create Backorder popup, for the backorder MOs only (CTX_KEY
+# keeps
 # the MO's own backdate for what is produced now).
 CTX_BACKORDER = "jin_backdate_backorder"
 CTX_BACKORDER_REF = "jin_backdate_backorder_ref"
@@ -21,7 +22,8 @@ class MrpProduction(models.Model):
     _inherit = ["mrp.production", "jin.backdate.mixin"]
 
     def _jin_backdate_now(self):
-        """Saving Backdate To on a manufacturing order backdates its created date, start and number."""
+        """Saving Backdate To on a manufacturing order backdates its created date,
+        start and number."""
         for production in self:
             value = production.sudo().jin_backdate
             if (
@@ -36,8 +38,10 @@ class MrpProduction(models.Model):
 
     def action_confirm(self):
         ctx = self.env.context
-        # Confirm button (form) on a backdated MO: ask the date + reference of the transfers
-        # it creates (components brought from another warehouse...). Confirmations made by
+        # Confirm button (form) on a backdated MO: ask the date + reference of the
+        # transfers
+        # it creates (components brought from another warehouse...). Confirmations made
+        # by
         # code never stop at a popup.
         if (
             ctx.get("jin_confirm_button")
@@ -67,7 +71,8 @@ class MrpProduction(models.Model):
     def _split_productions(
         self, amounts=False, cancel_remaining_qty=False, set_consumed_qty=False
     ):
-        # Backorder / split MOs of a backdated MO: the date entered in the Create Backorder
+        # Backorder / split MOs of a backdated MO: the date entered in the Create
+        # Backorder
         # popup, else the original MO's backdate (the backdate fields are not copied).
         productions = super()._split_productions(
             amounts=amounts,
@@ -79,7 +84,9 @@ class MrpProduction(models.Model):
         for new in (productions - self).filtered(lambda p: not p.sudo().jin_backdate):
             source = (
                 self.filtered(
-                    lambda p: p.procurement_group_id == new.procurement_group_id
+                    lambda p, new=new: (
+                        p.procurement_group_id == new.procurement_group_id
+                    )
                 )[:1]
                 or self[:1]
             )

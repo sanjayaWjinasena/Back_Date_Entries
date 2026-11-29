@@ -1,9 +1,13 @@
 """Ask for the backdate when a backdated document creates its secondary documents.
 
-Create Invoice (sales), Register Payment, Reverse (credit note) and Return already open a
-popup: a Backdate section is added there, pre-filled from the backdated source. Create Bill
-(purchases) opens no popup, so jin.backdate.prompt asks first. What the user enters goes to
-the new documents through the context (CTX_KEY / CTX_REF), instead of the source's values.
+Create Invoice (sales), Register Payment, Reverse (credit note) and Return already open
+a
+popup: a Backdate section is added there, pre-filled from the backdated source. Create
+Bill
+(purchases) opens no popup, so jin.backdate.prompt asks first. What the user enters goes
+to
+the new documents through the context (CTX_KEY / CTX_REF), instead of the source's
+values.
 """
 
 from odoo import _, api, fields, models
@@ -62,7 +66,8 @@ class BackdateWizardMixin(models.AbstractModel):
         if not (self.jin_backdate_ref or "").strip():
             raise UserError(
                 _(
-                    "Enter the Backdate Reference (old ERP number) for the new documents."
+                    "Enter the Backdate Reference (old ERP number) for the new "
+                    "documents."
                 )
             )
         return {CTX_KEY: to_ctx(self.jin_backdate), CTX_REF: self.jin_backdate_ref}
@@ -89,7 +94,8 @@ class AccountPaymentRegister(models.TransientModel):
         return self.line_ids.move_id
 
     def _create_payments(self):
-        # Paying backdated invoices / bills: the payment takes the backdate and reference
+        # Paying backdated invoices / bills: the payment takes the backdate and
+        # reference
         # entered in the popup (pre-filled with the latest invoice's).
         return super(
             AccountPaymentRegister, self.with_context(**self._jin_backdate_context())
@@ -130,15 +136,17 @@ class MrpProductionBackorder(models.TransientModel):
         return self.mrp_production_ids
 
     def action_backorder(self):
-        # The entered date goes to the backorder MOs only; what is produced now keeps the
+        # The entered date goes to the backorder MOs only; what is produced now keeps
+        # the
         # MO's own backdate.
         ctx = self._jin_backdate_context()
+        wizard = self
         if ctx:
-            self = self.with_context(
+            wizard = self.with_context(
                 jin_backdate_backorder=ctx[CTX_KEY],
                 jin_backdate_backorder_ref=ctx[CTX_REF],
             )
-        return super().action_backorder()
+        return super(MrpProductionBackorder, wizard).action_backorder()
 
 
 class BackdatePrompt(models.TransientModel):
@@ -151,7 +159,8 @@ class BackdatePrompt(models.TransientModel):
     res_model = fields.Char(required=True)
     res_ids = fields.Char(required=True)
     method = fields.Char(required=True)
-    # Studio-made buttons (Create RFQ on a Purchase Request, Create Transfer on a Material
+    # Studio-made buttons (Create RFQ on a Purchase Request, Create Transfer on a
+    # Material
     # Request) are server actions, not methods: the prompt runs the action instead.
     server_action_id = fields.Many2one("ir.actions.server", ondelete="cascade")
 

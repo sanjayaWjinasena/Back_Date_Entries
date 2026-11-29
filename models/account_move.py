@@ -10,7 +10,8 @@ class AccountMove(models.Model):
     # A credit note / reversal of a backdated entry inherits its backdate and reference.
     _jin_backdate_parents = ("reversed_entry_id",)
 
-    # Link to the document behind the entry: its Reference is only text and can be out of
+    # Link to the document behind the entry: its Reference is only text and can be out
+    # of
     # date after a renumbering; this always shows the document's current number.
     jin_source_document = fields.Reference(
         selection="_jin_source_document_models",
@@ -45,7 +46,7 @@ class AccountMove(models.Model):
             if not doc and "purchase_line_id" in sudo.line_ids._fields:
                 doc = sudo.line_ids.purchase_line_id.order_id[:1]
             move.jin_source_document = (
-                "%s,%s" % (doc._name, doc.id) if doc and doc._name in allowed else False
+                f"{doc._name},{doc.id}" if doc and doc._name in allowed else False
             )
 
     def _post(self, soft=True):
@@ -76,8 +77,9 @@ class AccountMove(models.Model):
         return posted
 
     def _jin_fill_inherited_backdate(self, value):
-        """Entries backdated through their source (stock valuation entries of a backdated
-        transfer, payments of a backdated invoice) also show Backdate To and the reference."""
+        """Entries backdated through their source (stock valuation entries of a
+        backdated transfer, payments of a backdated invoice) also show Backdate To and
+        the reference."""
         self.ensure_one()
         if self.sudo().jin_backdate:
             return

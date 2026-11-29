@@ -69,7 +69,8 @@ class StockPicking(models.Model):
 
     # Fix-repair: repair movements are created with helpdesk_ticket_id; returns /
     # dispatches get it written after the return wizard creates them.
-    # Backorders and returns of a backdated transfer inherit it too (all transfer parents
+    # Backorders and returns of a backdated transfer inherit it too (all transfer
+    # parents
     # are listed here because this module loads after stock.py).
     _jin_backdate_parents = (
         "backorder_id",

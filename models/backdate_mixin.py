@@ -12,7 +12,8 @@ SRI_LANKA = pytz.timezone("Asia/Colombo")
 
 
 def ctx_backdate(env):
-    """The backdate carried in the context (a datetime string), as a datetime or False."""
+    """The backdate carried in the context (a datetime string), as a datetime or
+    False."""
     value = env.context.get(CTX_KEY)
     return fields.Datetime.to_datetime(value) if value else False
 
@@ -41,7 +42,8 @@ class BackdateMixin(models.AbstractModel):
         string="Backdate To",
         copy=False,
         groups=GROUP,
-        help="Set a past date before confirming, posting or validating. That date becomes the "
+        help="Set a past date before confirming, posting or validating. "
+        "That date becomes the "
         "document date, the stock and valuation date and the created date, and the "
         "record is marked Backdated.",
     )
@@ -49,7 +51,8 @@ class BackdateMixin(models.AbstractModel):
         string="Backdate Reference",
         copy=False,
         index="trigram",
-        help="Reference or sequence number of this transaction in the old ERP. Required when "
+        help="Reference or sequence number of this transaction in the old "
+        "ERP. Required when "
         "Backdate To is set.",
     )
     jin_backdated = fields.Boolean(
@@ -62,7 +65,8 @@ class BackdateMixin(models.AbstractModel):
         string="Backdated From",
         copy=False,
         readonly=True,
-        help="The date and time this record was actually created, before it was backdated.",
+        help="The date and time this record was actually created, before "
+        "it was backdated.",
     )
     # Computed, not related: the abstract mixin has no company_id of its own, and a
     # related field on it fails registry setup ("Field company_id ... does not exist").
@@ -76,7 +80,8 @@ class BackdateMixin(models.AbstractModel):
             record.jin_backdate_from = record._jin_company().jin_backdate_from
 
     def _jin_company(self):
-        """The record's company. Purchase / material requests have no company_id field."""
+        """The record's company. Purchase / material requests have no company_id
+        field."""
         for fname in ("company_id", "accounting_company_id"):
             if fname in self._fields and self[:1][fname]:
                 return self[:1][fname]
@@ -98,7 +103,8 @@ class BackdateMixin(models.AbstractModel):
             if not (record.jin_backdate_ref or "").strip():
                 raise ValidationError(
                     _(
-                        "Backdate Reference is required when Backdate To is set: enter the old ERP "
+                        "Backdate Reference is required when Backdate To is set: "
+                        "enter the old ERP "
                         "reference or sequence number of this transaction."
                     )
                 )
@@ -109,7 +115,8 @@ class BackdateMixin(models.AbstractModel):
             if earliest and day_in_sri_lanka < earliest:
                 raise ValidationError(
                     _(
-                        "Backdate To cannot be before %(earliest)s (Sri Lanka time), the earliest "
+                        "Backdate To cannot be before %(earliest)s (Sri Lanka time), "
+                        "the earliest "
                         "backdating date set on the company.",
                         earliest=earliest.strftime("%d/%m/%Y"),
                     )
@@ -121,7 +128,8 @@ class BackdateMixin(models.AbstractModel):
             ):
                 raise ValidationError(
                     _(
-                        "Backdate To must be before %(day)s, the day this record was entered. "
+                        "Backdate To must be before %(day)s, the day this record was "
+                        "entered. "
                         "Pick %(yesterday)s or earlier.",
                         day=limit,
                         yesterday=fields.Date.subtract(limit, days=1),
@@ -172,7 +180,8 @@ class BackdateMixin(models.AbstractModel):
                 )
                 record.message_post(
                     body=_(
-                        "Backdated to %(date)s by %(user)s. Actually created on %(actual)s.",
+                        "Backdated to %(date)s by %(user)s. Actually created on "
+                        "%(actual)s.",
                         date=shown.strftime("%d/%m/%Y %H:%M"),
                         user=self.env.user.name,
                         actual=actual.strftime("%d/%m/%Y %H:%M"),
@@ -180,8 +189,10 @@ class BackdateMixin(models.AbstractModel):
                 )
 
     # ------------------------------------------------------------------ apply on save
-    # Paths (field or field.field) to a document whose backdate a record inherits, e.g. a
-    # repair created from a backdated helpdesk ticket ('ticket_id'), or a sales order made
+    # Paths (field or field.field) to a document whose backdate a record inherits, e.g.
+    # a
+    # repair created from a backdated helpdesk ticket ('ticket_id'), or a sales order
+    # made
     # from that ticket's field-service task ('task_id.helpdesk_ticket_id').
     _jin_backdate_parents = ()
 
@@ -243,17 +254,20 @@ class BackdateMixin(models.AbstractModel):
 
         Overridden by documents that get their number when they are created (sales and
         purchase orders, transfers, manufacturing orders, repairs): their created date,
-        document date and number follow the backdate straight away. Journal entries, scrap
+        document date and number follow the backdate straight away. Journal entries,
+        scrap
         and inventory counts get their number or date later, so they keep doing it when
         they are posted / validated / applied.
         """
         return
 
     def _jin_propagate_backdate(self, records, value):
-        """Hand the backdate down to documents created from this one (deliveries, bills)."""
+        """Hand the backdate down to documents created from this one (deliveries,
+        bills)."""
         todo = records.filtered(lambda r: not r.sudo().jin_backdate)
         if todo and value:
-            # The reference goes along, so documents created automatically never ask for one.
+            # The reference goes along, so documents created automatically never ask for
+            # one.
             todo.sudo().write(
                 {
                     "jin_backdate": value,

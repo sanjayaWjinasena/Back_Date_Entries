@@ -36,7 +36,8 @@ class TestBackdate(AccountTestInvoicingCommon):
         move.action_post()
         return move
 
-    # 1. invoice lands between two invoices of the same period and takes the middle number
+    # 1. invoice lands between two invoices of the same period and takes the middle
+    # number
     def test_invoice_renumbered_by_date(self):
         first = self._invoice(date(2026, 1, 5))
         last = self._invoice(date(2026, 1, 25))
@@ -48,7 +49,8 @@ class TestBackdate(AccountTestInvoicingCommon):
         self.assertLess(first.sequence_number, middle.sequence_number)
         self.assertLess(middle.sequence_number, last.sequence_number)
 
-    # 2. receipt: effective date, moves, valuation layer and its date follow the backdate
+    # 2. receipt: effective date, moves, valuation layer and its date follow the
+    # backdate
     def test_receipt_backdated(self):
         backdate = datetime(2026, 2, 10, 4, 30)
         receipt_type = self.env["stock.picking.type"].search(
@@ -185,13 +187,13 @@ class TestBackdate(AccountTestInvoicingCommon):
                 "location_id": src.id,
                 "location_dest_id": dest.id,
                 "jin_backdate": backdate,
-                "jin_backdate_ref": "OLD-%s" % code,
+                "jin_backdate_ref": f"OLD-{code}",
                 "move_ids": [
                     (
                         0,
                         0,
                         {
-                            "name": "BD %s" % code,
+                            "name": f"BD {code}",
                             "product_id": self.product_stock.id,
                             "product_uom_qty": qty,
                             "product_uom": self.product_stock.uom_id.id,
@@ -249,9 +251,11 @@ class TestBackdate(AccountTestInvoicingCommon):
     # Backdate Reference is mandatory when Backdate To is set
     def test_backdate_reference_required(self):
         so = self.env["sale.order"].create({"partner_id": self.partner_a.id})
-        with self.assertRaisesRegex(ValidationError, "Backdate Reference is required"):
-            with self.env.cr.savepoint():
-                so.write({"jin_backdate": datetime(2026, 9, 1, 6, 0)})
+        with (
+            self.assertRaisesRegex(ValidationError, "Backdate Reference is required"),
+            self.env.cr.savepoint(),
+        ):
+            so.write({"jin_backdate": datetime(2026, 9, 1, 6, 0)})
         so.write(
             {
                 "jin_backdate": datetime(2026, 9, 1, 6, 0),
@@ -281,7 +285,8 @@ class TestBackdate(AccountTestInvoicingCommon):
         so.flush_recordset()
         self.assertTrue(so.jin_backdate)
 
-    # only dates before the day the record was entered are allowed (yesterday at the latest)
+    # only dates before the day the record was entered are allowed (yesterday at the
+    # latest)
     def test_backdate_must_be_before_entry_day(self):
         so = self.env["sale.order"].create(
             {"partner_id": self.partner_a.id, "jin_backdate_ref": "OLD-SO"}
@@ -290,10 +295,9 @@ class TestBackdate(AccountTestInvoicingCommon):
             fields.Datetime.now(),
             fields.Datetime.add(fields.Datetime.now(), days=2),
         ):
-            with self.assertRaises(ValidationError):
-                with self.env.cr.savepoint():
-                    so.jin_backdate = value
-                    so.flush_recordset()
+            with self.assertRaises(ValidationError), self.env.cr.savepoint():
+                so.jin_backdate = value
+                so.flush_recordset()
         so.jin_backdate = fields.Datetime.subtract(fields.Datetime.now(), days=1)
         so.flush_recordset()
         self.assertTrue(so.jin_backdate)

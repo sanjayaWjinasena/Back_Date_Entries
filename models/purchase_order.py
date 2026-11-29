@@ -15,8 +15,10 @@ class PurchaseOrder(models.Model):
 
     def button_confirm(self):
         ctx = self.env.context
-        # Confirm Order on a backdated PO: ask the date + reference of the receipts first.
-        # Only from the form buttons (they send validate_analytic): confirmations made by
+        # Confirm Order on a backdated PO: ask the date + reference of the receipts
+        # first.
+        # Only from the form buttons (they send validate_analytic): confirmations made
+        # by
         # code must never stop at a popup.
         if (
             ctx.get("validate_analytic")
@@ -27,9 +29,10 @@ class PurchaseOrder(models.Model):
             return self.env["jin.backdate.prompt"].jin_open(
                 self, "button_confirm", _("Backdate the receipts")
             )
+        orders = self
         if ctx.get("jin_backdate_prompted"):
-            self = self.with_context(validate_analytic=True)
-        return super().button_confirm()
+            orders = self.with_context(validate_analytic=True)
+        return super(PurchaseOrder, orders).button_confirm()
 
     def button_approve(self, force=False):
         res = super().button_approve(force=force)

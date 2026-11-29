@@ -24,11 +24,11 @@ def migrate(cr, version):
             with cr.savepoint():
                 move.ref = current + move.ref[len(old) :]
                 for line in move.line_ids.filtered(
-                    lambda l: (l.name or "").startswith(old + SEP)
+                    lambda l, old=old: (l.name or "").startswith(old + SEP)
                 ):
                     line.name = current + line.name[len(old) :]
                 for layer in move.stock_valuation_layer_ids.filtered(
-                    lambda l: (l.description or "").startswith(old + SEP)
+                    lambda l, old=old: (l.description or "").startswith(old + SEP)
                 ):
                     layer.description = current + layer.description[len(old) :]
             fixed += 1

@@ -2,7 +2,8 @@
 
 - Purchase Request (BugFix-Purchase purchase_request) -> the RFQ made by Create RFQ
   (purchase.order.created_from_pr_no, purchase.order.line.request_id).
-- Material Request (BugFix-Stock material_request) -> the transfer made by Create Transfer
+- Material Request (BugFix-Stock material_request) -> the transfer made by Create
+  Transfer
   (stock.picking.created_from_material_request_no).
 - Make-to-order: manufacturing orders and RFQs created when a backdated sales order is
   confirmed follow the sales order.
@@ -79,7 +80,8 @@ class NonInventoryPurchaseOrder(models.Model):
 class AccountMoveCash(models.Model):
     _inherit = "account.move"
 
-    # Cash Issue / Settle Cash (cash purchase) and Create Invoice Journal (non-inventory PO)
+    # Cash Issue / Settle Cash (cash purchase) and Create Invoice Journal (non-inventory
+    # PO)
     _jin_backdate_parents = ("reversed_entry_id", "cre", "created_from_npo_no")
 
 
@@ -253,14 +255,16 @@ class StockLandedCost(models.Model):
         if plain or len(groups) > 1:
             raise UserError(
                 _(
-                    "Validate backdated landed costs on their own, one backdate at a time."
+                    "Validate backdated landed costs on their own, one backdate "
+                    "at a time."
                 )
             )
         value = next(iter(groups))
         day = self._jin_local_date(value)
         for cost in self.filtered(lambda c: c.date != day):
             cost.date = day  # the journal entry takes the landed cost's date
-        # The popup's date goes to the journal entry and valuation layers; the landed cost
+        # The popup's date goes to the journal entry and valuation layers; the landed
+        # cost
         # keeps its own backdate.
         entry_value = ctx_backdate(self.env) or value
         ctx = {

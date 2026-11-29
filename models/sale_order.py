@@ -17,7 +17,8 @@ class SaleOrder(models.Model):
 
     def action_confirm(self):
         ctx = self.env.context
-        # Confirm button on a backdated order: ask the date + reference of the deliveries,
+        # Confirm button on a backdated order: ask the date + reference of the
+        # deliveries,
         # make-to-order MOs and RFQs first. Only from the form buttons (they send
         # validate_analytic): confirmations made by code must never stop at a popup.
         if (
@@ -31,12 +32,13 @@ class SaleOrder(models.Model):
                 "action_confirm",
                 _("Backdate the deliveries / manufacturing / purchases"),
             )
+        orders = self
         if ctx.get("jin_backdate_prompted"):
-            self = self.with_context(validate_analytic=True)
-        res = super().action_confirm()
-        chosen = ctx_backdate(self.env)  # from the popup, if any
-        backdated = self.browse()
-        for order in self.filtered(lambda o: o.state == "sale"):
+            orders = self.with_context(validate_analytic=True)
+        res = super(SaleOrder, orders).action_confirm()
+        chosen = ctx_backdate(orders.env)  # from the popup, if any
+        backdated = orders.browse()
+        for order in orders.filtered(lambda o: o.state == "sale"):
             value = order._jin_backdate_value()
             if not value:
                 continue
@@ -52,13 +54,13 @@ class SaleOrder(models.Model):
                 open_pickings.sudo().write(
                     {
                         "jin_backdate": chosen or value,
-                        "jin_backdate_ref": self.env.context.get(CTX_REF)
+                        "jin_backdate_ref": orders.env.context.get(CTX_REF)
                         or order.sudo().jin_backdate_ref,
                     }
                 )
             backdated |= order
         if backdated:
-            self.env["jin.backdate.resequence"]._jin_reshuffle(
+            orders.env["jin.backdate.resequence"]._jin_reshuffle(
                 backdated, lambda o: o.date_order, ("company_id",), SALE_ORIGIN_TARGETS
             )
         return res
