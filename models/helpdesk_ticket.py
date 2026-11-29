@@ -2,12 +2,12 @@ from odoo import models
 
 # Ticket fields holding documents created from the ticket (standard Helpdesk + Studio).
 TICKET_DOCUMENT_FIELDS = (
-    'x_studio_sale_order',     # Sales Order (Fix-repair: computed from the field-service tasks)
+    'sale_order',     # Sales Order (Fix-repair: computed from the field-service tasks)
     'sale_order_id',           # Ref. Sales Order
     'repair_ids',              # Repairs
     'picking_ids',             # Return Orders
     'repair_picking_ids',      # Movements
-    'x_studio_picking_id',     # Picking Id (Studio)
+    'picking_id',     # Picking Id (Studio)
     'invoice_ids',             # Credit Notes
 )
 FINISHED_STATES = ('done', 'cancel', 'posted')
@@ -62,12 +62,12 @@ class RepairOrder(models.Model):
 class StockPicking(models.Model):
     _inherit = 'stock.picking'
 
-    # Fix-repair: repair movements are created with x_studio_helpdesk_ticket_id; returns /
+    # Fix-repair: repair movements are created with helpdesk_ticket_id; returns /
     # dispatches get it written after the return wizard creates them.
     # Backorders and returns of a backdated transfer inherit it too (all transfer parents
     # are listed here because this module loads after stock.py).
     _jin_backdate_parents = ('backorder_id', 'return_id',
-                             'x_studio_helpdesk_ticket_id', 'x_studio_created_from_help_ticket')
+                             'helpdesk_ticket_id', 'created_from_help_ticket')
 
 
 class SaleOrder(models.Model):

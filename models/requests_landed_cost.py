@@ -1,9 +1,9 @@
 """Backdating for Purchase Requests, Material Requests, make-to-order and landed costs.
 
-- Purchase Request (BugFix-Purchase x_purchase_request) -> the RFQ made by Create RFQ
-  (purchase.order.x_studio_created_from_pr_no, purchase.order.line.x_request_id).
-- Material Request (BugFix-Stock x_material_request) -> the transfer made by Create Transfer
-  (stock.picking.x_studio_created_from_material_request_no).
+- Purchase Request (BugFix-Purchase purchase_request) -> the RFQ made by Create RFQ
+  (purchase.order.created_from_pr_no, purchase.order.line.request_id).
+- Material Request (BugFix-Stock material_request) -> the transfer made by Create Transfer
+  (stock.picking.created_from_material_request_no).
 - Make-to-order: manufacturing orders and RFQs created when a backdated sales order is
   confirmed follow the sales order.
 - Landed costs: date, valuation layers and journal entry follow the backdate.
@@ -15,7 +15,7 @@ from .backdate_mixin import CTX_KEY, CTX_REF, GROUP, ctx_backdate, set_create_da
 
 
 class _RequestBackdate(models.AbstractModel):
-    """Requests are numbered when created (x_name), so backdating moves their created date
+    """Requests are numbered when created (name), so backdating moves their created date
     and renumbers them into date order straight away."""
     _name = 'jin.backdate.request.mixin'
     _inherit = 'jin.backdate.mixin'
@@ -29,67 +29,67 @@ class _RequestBackdate(models.AbstractModel):
             request._jin_mark_backdated(request.sudo().jin_backdate)
         self.env['jin.backdate.resequence']._jin_reshuffle(
             self, lambda r: r.create_date, (), self._jin_request_origin_targets,
-            number_field='x_name')
+            number_field='name')
 
 
 class PurchaseRequest(models.Model):
-    _name = 'x_purchase_request'
-    _inherit = ['x_purchase_request', 'jin.backdate.request.mixin']
+    _name = 'purchase_request'
+    _inherit = ['purchase_request', 'jin.backdate.request.mixin']
     _jin_request_origin_targets = (('purchase.order', 'origin'),)
 
 
 class MaterialRequest(models.Model):
-    _name = 'x_material_request'
-    _inherit = ['x_material_request', 'jin.backdate.request.mixin']
+    _name = 'material_request'
+    _inherit = ['material_request', 'jin.backdate.request.mixin']
     _jin_request_origin_targets = (('stock.picking', 'origin'),)
 
 
 
 class CashPurchase(models.Model):
     # PR / non-inventory PR -> Convert to Cash Purchase
-    _name = 'x_purchase_request_cas'
-    _inherit = ['x_purchase_request_cas', 'jin.backdate.request.mixin']
-    _jin_backdate_parents = ('x_studio_created_from_pr_no', 'x_studio_created_from_npr_no')
+    _name = 'purchase_request_cas'
+    _inherit = ['purchase_request_cas', 'jin.backdate.request.mixin']
+    _jin_backdate_parents = ('created_from_pr_no', 'created_from_npr_no')
 
 
 class NonInventoryRequest(models.Model):
-    _name = 'x_pr_non_inventory'
-    _inherit = ['x_pr_non_inventory', 'jin.backdate.request.mixin']
+    _name = 'pr_non_inventory'
+    _inherit = ['pr_non_inventory', 'jin.backdate.request.mixin']
 
 
 class NonInventoryPurchaseOrder(models.Model):
     # Non-inventory PR / Cash Purchase -> Create Non-Inventory PO
-    _name = 'x_po_non_inventory'
-    _inherit = ['x_po_non_inventory', 'jin.backdate.request.mixin']
-    _jin_backdate_parents = ('x_studio_created_from_pr_no', 'x_studio_created_from_cp_no')
+    _name = 'po_non_inventory'
+    _inherit = ['po_non_inventory', 'jin.backdate.request.mixin']
+    _jin_backdate_parents = ('created_from_pr_no', 'created_from_cp_no')
 
 
 class AccountMoveCash(models.Model):
     _inherit = 'account.move'
 
     # Cash Issue / Settle Cash (cash purchase) and Create Invoice Journal (non-inventory PO)
-    _jin_backdate_parents = ('reversed_entry_id', 'x_studio_cre', 'x_studio_created_from_npo_no')
+    _jin_backdate_parents = ('reversed_entry_id', 'cre', 'created_from_npo_no')
 
 
 class AccountPaymentCash(models.Model):
     _inherit = 'account.payment'
 
-    _jin_backdate_parents = ('x_studio_cre', 'x_studio_many2one_field_4CPvU',
-                             'x_studio_created_from_npo_no', 'x_studio_many2one_field_rpsBC')
+    _jin_backdate_parents = ('cre', 'many2one_field_4CPvU',
+                             'created_from_npo_no', 'many2one_field_rpsBC')
 
 # Buttons on a backdated request that create the next document. They are server actions,
 # so the popup is opened from ir.actions.server.run.
 REQUEST_BUTTONS = {
-    'BugFix-Purchase.server_action_876_copy_pr_to_rfq_temp': ('x_purchase_request', 'Backdate the RFQ'),
-    'BugFix-Stock.server_action_2406_create_material_transfer': ('x_material_request', 'Backdate the transfer'),
-    'BugFix-Purchase.server_action_884_copy_pr_to_cp_temp': ('x_purchase_request', 'Backdate the cash purchase'),
-    'BugFix-Purchase.server_action_906_copy_cp_to_po_temp': ('x_purchase_request_cas', 'Backdate the RFQ'),
-    'BugFix-Purchase.server_action_1003_copy_cp_to_npo_temp': ('x_purchase_request_cas', 'Backdate the non-inventory PO'),
-    'BugFix-Purchase.server_action_901_cash_issued_cp_cash_purchase_cash_issued': ('x_purchase_request_cas', 'Backdate the cash issue entry'),
-    'BugFix-Purchase.server_action_918_cash_settled_cp_cash_purchase_cash_settled': ('x_purchase_request_cas', 'Backdate the cash settlement entry'),
-    'BugFix-Purchase.server_action_966_copy_npr_to_npo_temp': ('x_pr_non_inventory', 'Backdate the non-inventory PO'),
-    'BugFix-Purchase.server_action_998_copy_npr_to_cp_temp': ('x_pr_non_inventory', 'Backdate the cash purchase'),
-    'BugFix-Purchase.server_action_988_npo_invoice_journal': ('x_po_non_inventory', 'Backdate the invoice journal'),
+    'BugFix-Purchase.action_copy_pr_to_rfq_temp': ('purchase_request', 'Backdate the RFQ'),
+    'BugFix-Stock.action_create_material_transfer': ('material_request', 'Backdate the transfer'),
+    'BugFix-Purchase.action_copy_pr_to_cp_temp': ('purchase_request', 'Backdate the cash purchase'),
+    'BugFix-Purchase.action_copy_cp_to_po_temp': ('purchase_request_cas', 'Backdate the RFQ'),
+    'BugFix-Purchase.action_copy_cp_to_npo_temp': ('purchase_request_cas', 'Backdate the non-inventory PO'),
+    'BugFix-Purchase.action_cash_issued_cp_cash_purchase_cash_issued': ('purchase_request_cas', 'Backdate the cash issue entry'),
+    'BugFix-Purchase.action_cash_settled_cp_cash_purchase_cash_settled': ('purchase_request_cas', 'Backdate the cash settlement entry'),
+    'BugFix-Purchase.action_copy_npr_to_npo_temp': ('pr_non_inventory', 'Backdate the non-inventory PO'),
+    'BugFix-Purchase.action_copy_npr_to_cp_temp': ('pr_non_inventory', 'Backdate the cash purchase'),
+    'BugFix-Purchase.action_npo_invoice_journal': ('po_non_inventory', 'Backdate the invoice journal'),
 }
 REQUEST_MODELS = {model for model, _title in REQUEST_BUTTONS.values()}
 
@@ -117,8 +117,8 @@ class PurchaseOrder(models.Model):
 
     # RFQ made from a backdated purchase request, or bought for a backdated sales order
     # (make-to-order / dropship: the PO line feeds the sales order's moves).
-    _jin_backdate_parents = ('x_studio_created_from_pr_no', 'x_studio_created_from_cp_no',
-                             'order_line.x_request_id', 'order_line.x_studio_cash_purchase_request',
+    _jin_backdate_parents = ('created_from_pr_no', 'created_from_cp_no',
+                             'order_line.request_id', 'order_line.cash_purchase_request',
                              'order_line.move_dest_ids.group_id.sale_id',
                              'order_line.sale_line_id.order_id',
                              # components bought for a backdated manufacturing order
@@ -149,8 +149,8 @@ class StockPicking(models.Model):
 
     # Full list: this file loads after helpdesk_ticket.py, which set the earlier ones.
     _jin_backdate_parents = ('backorder_id', 'return_id',
-                             'x_studio_helpdesk_ticket_id', 'x_studio_created_from_help_ticket',
-                             'x_studio_created_from_material_request_no')
+                             'helpdesk_ticket_id', 'created_from_help_ticket',
+                             'created_from_material_request_no')
 
 
 class StockLandedCost(models.Model):

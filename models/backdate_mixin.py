@@ -63,7 +63,7 @@ class BackdateMixin(models.AbstractModel):
 
     def _jin_company(self):
         """The record's company. Purchase / material requests have no company_id field."""
-        for fname in ('company_id', 'x_studio_company_id'):
+        for fname in ('company_id', 'accounting_company_id'):
             if fname in self._fields and self[:1][fname]:
                 return self[:1][fname]
         return self.env.company
