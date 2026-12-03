@@ -6,7 +6,7 @@
         <field name="model">helpdesk.ticket</field>
         <field name="inherit_id" ref="helpdesk.helpdesk_ticket_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//sheet" position="inside">
+            <xpath expr="//sheet/*[1]" position="before">
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
@@ -39,7 +39,7 @@
         <field name="model">jin.transfer.order</field>
         <field name="inherit_id" ref="Jinasena_Transfer_Order.view_transfer_order_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//sheet" position="inside">
+            <xpath expr="//sheet/*[1]" position="before">
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>

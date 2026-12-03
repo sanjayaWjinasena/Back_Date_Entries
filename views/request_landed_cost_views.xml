@@ -6,7 +6,7 @@
         <field name="model">purchase_request</field>
         <field name="inherit_id" ref="BugFix-Purchase.view_default_form_view_for_purchase_request_inherit"/>
         <field name="arch" type="xml">
-            <xpath expr="/form/sheet" position="inside">
+            <xpath expr="/form/sheet/*[1]" position="before">
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
@@ -26,7 +26,7 @@
         <field name="model">material_request</field>
         <field name="inherit_id" ref="BugFix-Stock.view_default_form_view_for_material_request_inherit"/>
         <field name="arch" type="xml">
-            <xpath expr="/form/sheet" position="inside">
+            <xpath expr="/form/sheet/*[1]" position="before">
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
@@ -46,7 +46,7 @@
         <field name="model">purchase_request_cas</field>
         <field name="inherit_id" ref="BugFix-Purchase.view_default_form_view_for_purchase_request_cas_inherit"/>
         <field name="arch" type="xml">
-            <xpath expr="/form/sheet" position="inside">
+            <xpath expr="/form/sheet/*[1]" position="before">
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
@@ -66,7 +66,7 @@
         <field name="model">pr_non_inventory</field>
         <field name="inherit_id" ref="BugFix-Purchase.view_default_form_view_for_pr_non_inventory_inherit"/>
         <field name="arch" type="xml">
-            <xpath expr="/form/sheet" position="inside">
+            <xpath expr="/form/sheet/*[1]" position="before">
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
@@ -86,7 +86,7 @@
         <field name="model">po_non_inventory</field>
         <field name="inherit_id" ref="BugFix-Purchase.view_default_form_view_for_po_non_inventory_inherit"/>
         <field name="arch" type="xml">
-            <xpath expr="/form/sheet" position="inside">
+            <xpath expr="/form/sheet/*[1]" position="before">
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
@@ -106,7 +106,7 @@
         <field name="model">stock.landed.cost</field>
         <field name="inherit_id" ref="stock_landed_costs.view_stock_landed_cost_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//sheet" position="inside">
+            <xpath expr="//sheet/*[1]" position="before">
                 <field name="jin_backdated" invisible="1"/>
                 <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
             </xpath>
