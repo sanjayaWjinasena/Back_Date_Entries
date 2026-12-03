@@ -49,7 +49,9 @@ class AccountMove(models.Model):
                 f"{doc._name},{doc.id}" if doc and doc._name in allowed else False
             )
 
-    def _post(self, soft=True):
+    def _jin_date_backdates(self):
+        """Give each backdated move its backdate as date (and invoice date) before it is
+        posted. Returns {move id: backdate}."""
         backdates = {}
         for move in self:
             value = move._jin_backdate_value()
@@ -64,17 +66,41 @@ class AccountMove(models.Model):
                 vals["date"] = day
             if vals:
                 move.write(vals)
+        return backdates
 
-        posted = super()._post(soft=soft)
-
-        backdated = posted.filtered(lambda m: m.id in backdates)
+    def _jin_finish_backdates(self, backdates):
+        """After posting: mark, move the created dates and renumber into date order."""
+        backdated = self.filtered(lambda m: m.id in backdates)
         for move in backdated:
             move._jin_mark_backdated(backdates[move.id])
             set_create_date(move.line_ids, backdates[move.id])
             move._jin_fill_inherited_backdate(backdates[move.id])
         if backdated:
             self.env["jin.backdate.resequence"]._jin_resequence_moves(backdated)
+
+    def _post(self, soft=True):
+        backdates = self._jin_date_backdates()
+        # The flag stops write() below from handling the state change a second time.
+        posted = super(AccountMove, self.with_context(jin_backdate_posting=True))._post(
+            soft=soft
+        )
+        posted = posted.with_env(self.env)
+        posted._jin_finish_backdates(backdates)
         return posted
+
+    def write(self, vals):
+        # Entries posted by writing the state directly (server actions such as the
+        # consignment's Vendor Dispatch) skip _post: backdate them here the same way.
+        if vals.get("state") != "posted" or self.env.context.get(
+            "jin_backdate_posting"
+        ):
+            return super().write(vals)
+        drafts = self.filtered(lambda m: m.state == "draft")
+        backdates = drafts._jin_date_backdates()
+        res = super().write(vals)
+        if backdates:
+            drafts._jin_finish_backdates(backdates)
+        return res
 
     def _jin_fill_inherited_backdate(self, value):
         """Entries backdated through their source (stock valuation entries of a

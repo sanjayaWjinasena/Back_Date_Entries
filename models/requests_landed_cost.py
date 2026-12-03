@@ -77,12 +77,111 @@ class NonInventoryPurchaseOrder(models.Model):
     _jin_backdate_parents = ("created_from_pr_no", "created_from_cp_no")
 
 
+class ConsignmentHeader(models.Model):
+    # Imports > Purchase Invoices (consignment). Backdating marks it and moves its
+    # created date; its number is kept, as other import documents quote it as text.
+    # The Vendor Dispatch entry follows it (popup below, created_from_consignment).
+    _name = "consignment_header"
+    _inherit = ["consignment_header", "jin.backdate.mixin"]
+
+    def _jin_backdate_now(self):
+        for consignment in self:
+            consignment._jin_mark_backdated(consignment.sudo().jin_backdate)
+
+    def _jin_custom_rate(self, day):
+        """The Custom Exchange Rate of the consignment's currency valid on day, found
+        the way the Vendor Dispatch action finds today's rate."""
+        self.ensure_one()
+        if "custom_currency_rate" not in self.env:
+            return False
+        sudo = self.sudo()
+        currencies = self.env["custom_currency"].sudo()
+        rates = self.env["custom_currency_rate"].sudo()
+        custom_currency = currencies.search(
+            [
+                ("accounting_currency_id", "=", sudo.accounting_currency_id.id),
+                ("accounting_active", "=", True),
+            ],
+            limit=1,
+        )
+        rate = rates.search(
+            [
+                ("custom_currency_id", "=", custom_currency.id),
+                ("start_date", "<=", day),
+                ("end_date", ">=", day),
+            ],
+            order="start_date desc",
+            limit=1,
+        )
+        if not custom_currency or not rate:
+            raise UserError(
+                _(
+                    "There is no valid Custom Exchange Rate for %(currency)s on "
+                    "%(day)s, the backdate of %(consignment)s. Add a rate covering "
+                    "that date first.",
+                    currency=sudo.accounting_currency_id.name,
+                    day=day.strftime("%d/%m/%Y"),
+                    consignment=sudo.name,
+                )
+            )
+        return rate.rate
+
+    def _jin_dispatch_backdate(self):
+        """The backdate of a Vendor Dispatch: the popup's date, else the
+        consignment's."""
+        self.ensure_one()
+        return ctx_backdate(self.env) or self.sudo().jin_backdate
+
+    def write(self, vals):
+        # Vendor Dispatch stores the rate it used (today's); a backdated dispatch uses
+        # the rate of its backdate, as its journal entry does.
+        if vals.get("vendor_dispatch_exchange_rate") and len(self) == 1:
+            value = self._jin_dispatch_backdate()
+            if value:
+                rate = self._jin_custom_rate(self._jin_local_date(value))
+                if rate:
+                    vals = dict(vals, vendor_dispatch_exchange_rate=rate)
+        return super().write(vals)
+
+
 class AccountMoveCash(models.Model):
     _inherit = "account.move"
 
-    # Cash Issue / Settle Cash (cash purchase) and Create Invoice Journal (non-inventory
-    # PO)
-    _jin_backdate_parents = ("reversed_entry_id", "cre", "created_from_npo_no")
+    # Cash Issue / Settle Cash (cash purchase), Create Invoice Journal (non-inventory
+    # PO) and Vendor Dispatch (consignment)
+    _jin_backdate_parents = (
+        "reversed_entry_id",
+        "cre",
+        "created_from_npo_no",
+        "created_from_consignment",
+    )
+
+    def _jin_date_backdates(self):
+        backdates = super()._jin_date_backdates()
+        if "created_from_consignment" not in self._fields:
+            return backdates
+        # Vendor Dispatch values its entry at today's rate; a backdated one is valued
+        # at the rate of its backdate: Total Amount x that rate on both lines.
+        for move in self.filtered(
+            lambda m: (
+                m.id in backdates
+                and m.state == "draft"
+                and m.sudo().created_from_consignment
+                and m.journal_id.name == "Vendor Despatch"
+            )
+        ):
+            consignment = move.sudo().created_from_consignment
+            day = move._jin_local_date(backdates[move.id])
+            rate = consignment._jin_custom_rate(day)
+            if not rate:
+                continue
+            amount = consignment.total_amount * rate
+            updates = []
+            for line in move.line_ids.filtered(lambda ln: ln.debit or ln.credit):
+                side = "debit" if line.debit else "credit"
+                updates.append((1, line.id, {side: amount}))
+            move.write({"line_ids": updates})
+        return backdates
 
 
 class AccountPaymentCash(models.Model):
@@ -99,6 +198,10 @@ class AccountPaymentCash(models.Model):
 # Buttons on a backdated request that create the next document. They are server actions,
 # so the popup is opened from ir.actions.server.run.
 REQUEST_BUTTONS = {
+    "BugFix-Stock.action_imp_consignment_vendor_despatch": (
+        "consignment_header",
+        "Backdate the vendor dispatch entry",
+    ),
     "BugFix-Purchase.action_copy_pr_to_rfq_temp": (
         "purchase_request",
         "Backdate the RFQ",
