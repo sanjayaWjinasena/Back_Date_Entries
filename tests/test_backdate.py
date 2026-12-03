@@ -301,3 +301,28 @@ class TestBackdate(AccountTestInvoicingCommon):
         so.jin_backdate = fields.Datetime.subtract(fields.Datetime.now(), days=1)
         so.flush_recordset()
         self.assertTrue(so.jin_backdate)
+
+    # 13. an entry posted by writing its state (server actions such as the consignment's
+    # Vendor Dispatch) is backdated like one posted with Post
+    def test_entry_posted_by_state_write_backdated(self):
+        backdate = datetime(2026, 3, 10, 5, 0)
+        journal = self.company_data["default_journal_misc"]
+        account = self.company_data["default_account_revenue"]
+        move = self.env["account.move"].create(
+            {
+                "move_type": "entry",
+                "journal_id": journal.id,
+                "date": date(2026, 11, 20),
+                "jin_backdate": backdate,
+                "jin_backdate_ref": "OLD-VD",
+                "line_ids": [
+                    (0, 0, {"account_id": account.id, "debit": 50.0}),
+                    (0, 0, {"account_id": account.id, "credit": 50.0}),
+                ],
+            }
+        )
+        move.write({"state": "posted"})
+        self.assertEqual(move.state, "posted")
+        self.assertEqual(move.date, date(2026, 3, 10))
+        self.assertTrue(move.jin_backdated)
+        self.assertEqual(move.create_date, backdate)

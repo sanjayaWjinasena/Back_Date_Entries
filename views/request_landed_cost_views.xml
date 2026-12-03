@@ -100,6 +100,29 @@
         </field>
     </record>
 
+    <!-- Consignments: Imports > Purchase Invoices (BugFix-Stock). Vendor Dispatch on a
+         backdated consignment asks the date of its journal entry in a popup. -->
+    <record id="consignment_header_form_backdate" model="ir.ui.view">
+        <field name="name">consignment_header.form.jinasena.backdate</field>
+        <field name="model">consignment_header</field>
+        <field name="inherit_id" ref="BugFix-Stock.view_consignment_header_form"/>
+        <!-- after BugFix-Stock's Studio view (99), which adds Vendor Dispatch Voucher Date -->
+        <field name="priority">110</field>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet/div[hasclass('oe_title')]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='voucher_date']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
     <!-- Landed costs -->
     <record id="view_stock_landed_cost_form_backdate" model="ir.ui.view">
         <field name="name">stock.landed.cost.form.jinasena.backdate</field>
