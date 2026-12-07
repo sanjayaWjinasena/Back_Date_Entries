@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Transfers -->
+    <record id="view_picking_form_backdate" model="ir.ui.view">
+        <field name="name">stock.picking.form.jinasena.backdate</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/*[1]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       readonly="state in ('done', 'cancel')"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate" readonly="state in ('done', 'cancel')"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_picking_internal_search_backdate" model="ir.ui.view">
+        <field name="name">stock.picking.search.jinasena.backdate</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_internal_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="jin_backdate_ref"/>
+                <separator/>
+                <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Scrap -->
+    <record id="stock_scrap_form_view_backdate" model="ir.ui.view">
+        <field name="name">stock.scrap.form.jinasena.backdate</field>
+        <field name="model">stock.scrap</field>
+        <field name="inherit_id" ref="stock.stock_scrap_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/*[1]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='origin']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       readonly="state == 'done'"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate" readonly="state == 'done'"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="stock_scrap_search_view_backdate" model="ir.ui.view">
+        <field name="name">stock.scrap.search.jinasena.backdate</field>
+        <field name="model">stock.scrap</field>
+        <field name="inherit_id" ref="stock.stock_scrap_search_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="jin_backdate_ref"/>
+                <separator/>
+                <filter name="jin_backdated" string="Backdated" domain="[('jin_backdated', '=', True)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Physical Inventory: the backdate applies to the next "Apply" only -->
+    <record id="view_stock_quant_tree_inventory_editable_backdate" model="ir.ui.view">
+        <field name="name">stock.quant.inventory.tree.jinasena.backdate</field>
+        <field name="model">stock.quant</field>
+        <field name="inherit_id" ref="stock.view_stock_quant_tree_inventory_editable"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='inventory_date']" position="after">
+                <field name="jin_backdate_from" column_invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" optional="show"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" optional="show" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
