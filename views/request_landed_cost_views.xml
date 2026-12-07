@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Purchase Requests (BugFix-Purchase) -->
+    <record id="purchase_request_form_backdate" model="ir.ui.view">
+        <field name="name">purchase_request.form.jinasena.backdate</field>
+        <field name="model">purchase_request</field>
+        <field name="inherit_id" ref="BugFix-Purchase.view_default_form_view_for_purchase_request_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet/*[1]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='requested_delivery_date']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Material Requests (BugFix-Stock) -->
+    <record id="material_request_form_backdate" model="ir.ui.view">
+        <field name="name">material_request.form.jinasena.backdate</field>
+        <field name="model">material_request</field>
+        <field name="inherit_id" ref="BugFix-Stock.view_default_form_view_for_material_request_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet/*[1]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='requested_date']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Cash Purchases (BugFix-Purchase) -->
+    <record id="purchase_request_cas_form_backdate" model="ir.ui.view">
+        <field name="name">purchase_request_cas.form.jinasena.backdate</field>
+        <field name="model">purchase_request_cas</field>
+        <field name="inherit_id" ref="BugFix-Purchase.view_default_form_view_for_purchase_request_cas_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet/*[1]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='pr_reference']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Non-Inventory Purchase Requests (BugFix-Purchase) -->
+    <record id="pr_non_inventory_form_backdate" model="ir.ui.view">
+        <field name="name">pr_non_inventory.form.jinasena.backdate</field>
+        <field name="model">pr_non_inventory</field>
+        <field name="inherit_id" ref="BugFix-Purchase.view_default_form_view_for_pr_non_inventory_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet/*[1]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='material_request_ref']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Non-Inventory Purchase Orders (BugFix-Purchase) -->
+    <record id="po_non_inventory_form_backdate" model="ir.ui.view">
+        <field name="name">po_non_inventory.form.jinasena.backdate</field>
+        <field name="model">po_non_inventory</field>
+        <field name="inherit_id" ref="BugFix-Purchase.view_default_form_view_for_po_non_inventory_inherit"/>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet/*[1]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='created_from_cp_no']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Consignments: Imports > Purchase Invoices (BugFix-Stock). Vendor Dispatch on a
+         backdated consignment asks the date of its journal entry in a popup. -->
+    <record id="consignment_header_form_backdate" model="ir.ui.view">
+        <field name="name">consignment_header.form.jinasena.backdate</field>
+        <field name="model">consignment_header</field>
+        <field name="inherit_id" ref="BugFix-Stock.view_consignment_header_form"/>
+        <!-- after BugFix-Stock's Studio view (99), which adds Vendor Dispatch Voucher Date -->
+        <field name="priority">110</field>
+        <field name="arch" type="xml">
+            <xpath expr="/form/sheet/div[hasclass('oe_title')]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='voucher_date']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Landed costs -->
+    <record id="view_stock_landed_cost_form_backdate" model="ir.ui.view">
+        <field name="name">stock.landed.cost.form.jinasena.backdate</field>
+        <field name="model">stock.landed.cost</field>
+        <field name="inherit_id" ref="stock_landed_costs.view_stock_landed_cost_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/*[1]" position="before">
+                <field name="jin_backdated" invisible="1"/>
+                <widget name="web_ribbon" title="Backdated" bg_color="text-bg-warning" invisible="not jin_backdated"/>
+            </xpath>
+            <xpath expr="//field[@name='date']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       readonly="state != 'draft'"/>
+                <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
+                       required="jin_backdate" readonly="state != 'draft'"/>
+                <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

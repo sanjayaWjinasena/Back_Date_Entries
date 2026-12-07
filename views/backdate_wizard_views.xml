@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The Backdate section, shown in each popup only when its source is backdated -->
+    <record id="view_sale_advance_payment_inv_backdate" model="ir.ui.view">
+        <field name="name">sale.advance.payment.inv.form.jinasena.backdate</field>
+        <field name="model">sale.advance.payment.inv</field>
+        <field name="inherit_id" ref="sale.view_sale_advance_payment_inv"/>
+        <field name="arch" type="xml">
+            <xpath expr="//footer" position="before">
+                <field name="jin_backdate_show" invisible="1"/>
+                <field name="jin_backdate_from" invisible="1"/>
+                <group string="Backdate the new invoices" invisible="not jin_backdate_show"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries">
+                    <field name="jin_backdate" widget="jin_backdate" required="jin_backdate_show"/>
+                    <field name="jin_backdate_ref" required="jin_backdate_show"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_payment_register_backdate" model="ir.ui.view">
+        <field name="name">account.payment.register.form.jinasena.backdate</field>
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="account.view_account_payment_register_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//footer" position="before">
+                <field name="jin_backdate_show" invisible="1"/>
+                <field name="jin_backdate_from" invisible="1"/>
+                <group string="Backdate the payment" invisible="not jin_backdate_show"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries">
+                    <field name="jin_backdate" widget="jin_backdate" required="jin_backdate_show"/>
+                    <field name="jin_backdate_ref" required="jin_backdate_show"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_move_reversal_backdate" model="ir.ui.view">
+        <field name="name">account.move.reversal.form.jinasena.backdate</field>
+        <field name="model">account.move.reversal</field>
+        <field name="inherit_id" ref="account.view_account_move_reversal"/>
+        <field name="arch" type="xml">
+            <xpath expr="//footer" position="before">
+                <field name="jin_backdate_show" invisible="1"/>
+                <field name="jin_backdate_from" invisible="1"/>
+                <group string="Backdate the credit note / reversal" invisible="not jin_backdate_show"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries">
+                    <field name="jin_backdate" widget="jin_backdate" required="jin_backdate_show"/>
+                    <field name="jin_backdate_ref" required="jin_backdate_show"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_stock_return_picking_backdate" model="ir.ui.view">
+        <field name="name">stock.return.picking.form.jinasena.backdate</field>
+        <field name="model">stock.return.picking</field>
+        <field name="inherit_id" ref="stock.view_stock_return_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//footer" position="before">
+                <field name="jin_backdate_show" invisible="1"/>
+                <field name="jin_backdate_from" invisible="1"/>
+                <group string="Backdate the return" invisible="not jin_backdate_show"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries">
+                    <field name="jin_backdate" widget="jin_backdate" required="jin_backdate_show"/>
+                    <field name="jin_backdate_ref" required="jin_backdate_show"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_mrp_production_backorder_backdate" model="ir.ui.view">
+        <field name="name">mrp.production.backorder.form.jinasena.backdate</field>
+        <field name="model">mrp.production.backorder</field>
+        <field name="inherit_id" ref="mrp.view_mrp_production_backorder_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//footer" position="before">
+                <field name="jin_backdate_show" invisible="1"/>
+                <field name="jin_backdate_from" invisible="1"/>
+                <group string="Backdate the backorder" invisible="not jin_backdate_show"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries">
+                    <field name="jin_backdate" widget="jin_backdate" required="jin_backdate_show"/>
+                    <field name="jin_backdate_ref" required="jin_backdate_show"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Scrap dialog opened from a manufacturing order -->
+    <record id="stock_scrap_form_view2_backdate" model="ir.ui.view">
+        <field name="name">stock.scrap.form2.jinasena.backdate</field>
+        <field name="model">stock.scrap</field>
+        <field name="inherit_id" ref="stock.stock_scrap_form_view2"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='scrap_location_id']" position="after">
+                <field name="jin_backdate_from" invisible="1"/>
+                <field name="jin_backdate" widget="jin_backdate"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate_ref" required="jin_backdate"
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Popup asked before Create Bill on a backdated purchase order -->
+    <record id="view_jin_backdate_prompt_form" model="ir.ui.view">
+        <field name="name">jin.backdate.prompt.form</field>
+        <field name="model">jin.backdate.prompt</field>
+        <field name="arch" type="xml">
+            <form string="Backdate">
+                <field name="jin_backdate_show" invisible="1"/>
+                <field name="jin_backdate_from" invisible="1"/>
+                <p class="text-muted">The source document is backdated. Choose the date and the
+                    old ERP reference for the documents created now.</p>
+                <group>
+                    <field name="jin_backdate" widget="jin_backdate" required="1"/>
+                    <field name="jin_backdate_ref" required="1"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Continue" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
