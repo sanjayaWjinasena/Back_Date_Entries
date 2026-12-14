@@ -2,7 +2,7 @@
 <odoo>
     <record id="group_back_date_entries" model="res.groups">
         <field name="name">Back Date Entries</field>
-        <field name="category_id" ref="base.module_category_usability"/>
+        <field name="category_id" ref="Jinasena_Access_Rights.module_category_jinasena_access_rights"/>
         <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
         <field name="comment">Can set Backdate To on journal entries, orders, transfers, inventory counts, scrap, manufacturing orders and repairs. Meant for the opening-balance load only.</field>
     </record>
