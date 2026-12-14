@@ -114,12 +114,25 @@ class ConsignmentHeader(models.Model):
             order="start_date desc",
             limit=1,
         )
-        if not custom_currency or not rate:
+        if not custom_currency:
             raise UserError(
                 _(
-                    "There is no valid Custom Exchange Rate for %(currency)s on "
-                    "%(day)s, the backdate of %(consignment)s. Add a rate covering "
-                    "that date first.",
+                    "Consignment %(consignment)s cannot be backdated: there is no "
+                    "active Custom Currency for %(currency)s. Create or activate it in "
+                    "Purchase > Configuration > Imports Configurations > Custom "
+                    "Currency Rates, then try again.",
+                    currency=sudo.accounting_currency_id.name,
+                    consignment=sudo.name,
+                )
+            )
+        if not rate:
+            raise UserError(
+                _(
+                    "Consignment %(consignment)s cannot be backdated to %(day)s: no "
+                    "Custom Exchange Rate of %(currency)s covers that day. Add a rate "
+                    "whose Start Date and End Date include %(day)s in Purchase > "
+                    "Configuration > Imports Configurations > Custom Currency Rates, "
+                    "then try again.",
                     currency=sudo.accounting_currency_id.name,
                     day=day.strftime("%d/%m/%Y"),
                     consignment=sudo.name,
