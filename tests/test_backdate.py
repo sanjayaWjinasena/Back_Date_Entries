@@ -326,3 +326,64 @@ class TestBackdate(AccountTestInvoicingCommon):
         self.assertEqual(move.date, date(2026, 3, 10))
         self.assertTrue(move.jin_backdated)
         self.assertEqual(move.create_date, backdate)
+
+    # 14. Custom Duty (Custom Clearance) of a backdated consignment: its entry
+    # (created_from_consignment_1) takes the backdate and the stored exchange rate is
+    # the one valid on the backdate, not today's (bug sheet Imports row 39)
+    def test_custom_clearance_of_backdated_consignment(self):
+        backdate = datetime(2026, 3, 10, 5, 0)
+        currency = self.currency_data["currency"]
+        custom_currency = self.env["custom_currency"].create(
+            {
+                "name": "BD custom currency",
+                "iso_currency_code": "BDC",
+                "active": True,
+                "accounting_active": True,
+                "accounting_currency_id": currency.id,
+            }
+        )
+        rates = self.env["custom_currency_rate"]
+        for start, end, rate in (
+            (date(2026, 3, 1), date(2026, 3, 31), 325.0),
+            (fields.Date.today(), fields.Date.today(), 326.0),
+        ):
+            rates.create(
+                {
+                    "name": f"BD rate {rate}",
+                    "active": True,
+                    "custom_currency_id": custom_currency.id,
+                    "start_date": start,
+                    "end_date": end,
+                    "rate": rate,
+                }
+            )
+        consignment = self.env["consignment_header"].create(
+            {
+                "name": "BD-CON-1",
+                "accounting_currency_id": currency.id,
+                "jin_backdate": backdate,
+                "jin_backdate_ref": "OLD-CON",
+            }
+        )
+        # what the Custom Duty action stores
+        consignment.write({"custom_clearance_exchange_rate": 326.0})
+        self.assertEqual(consignment.custom_clearance_exchange_rate, 325.0)
+
+        journal = self.company_data["default_journal_misc"]
+        account = self.company_data["default_account_revenue"]
+        move = self.env["account.move"].create(
+            {
+                "move_type": "entry",
+                "journal_id": journal.id,
+                "date": fields.Date.today(),
+                "created_from_consignment_1": consignment.id,
+                "line_ids": [
+                    (0, 0, {"account_id": account.id, "debit": 70.0}),
+                    (0, 0, {"account_id": account.id, "credit": 70.0}),
+                ],
+            }
+        )
+        self.assertEqual(move.jin_backdate, backdate)
+        move.write({"state": "posted"})
+        self.assertEqual(move.date, date(2026, 3, 10))
+        self.assertTrue(move.jin_backdated)
