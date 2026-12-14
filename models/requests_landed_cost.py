@@ -167,7 +167,7 @@ class AccountMoveCash(models.Model):
                 m.id in backdates
                 and m.state == "draft"
                 and m.sudo().created_from_consignment
-                and m.journal_id.name == "Vendor Despatch"
+                and m.journal_id == m.company_id.vendor_despatch_journal_id
             )
         ):
             consignment = move.sudo().created_from_consignment
