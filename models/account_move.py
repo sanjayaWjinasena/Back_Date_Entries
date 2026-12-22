@@ -2,6 +2,23 @@ from odoo import api, fields, models
 
 from .backdate_mixin import CTX_REF, set_create_date
 
+BACKDATE_FIELDS = ("jin_backdate", "jin_backdate_ref")
+
+
+class AccountPayment(models.Model):
+    _inherit = "account.payment"
+
+    def write(self, vals):
+        # Backdate To and Backdate Reference live on the payment's journal entry
+        # (_inherits). Odoo writes inherited fields to the entry one at a time, so the
+        # entry's check saw Backdate To without its reference and refused a backdate
+        # added to an already saved payment. Write both to the entry together.
+        vals = dict(vals)
+        backdate_vals = {k: vals.pop(k) for k in BACKDATE_FIELDS if k in vals}
+        if backdate_vals:
+            self.move_id.write(backdate_vals)
+        return super().write(vals)
+
 
 class AccountMove(models.Model):
     _name = "account.move"
