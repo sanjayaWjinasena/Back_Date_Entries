@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- The Backdate section, shown in each popup only when its source is backdated -->
+    <!-- The Backdate section, shown and required in each popup (jin_backdate_show is always
+         True while the module is installed); pre-filled when the source is backdated -->
+
     <record id="view_sale_advance_payment_inv_backdate" model="ir.ui.view">
         <field name="name">sale.advance.payment.inv.form.jinasena.backdate</field>
         <field name="model">sale.advance.payment.inv</field>

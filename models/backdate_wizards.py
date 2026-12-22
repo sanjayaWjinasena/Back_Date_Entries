@@ -2,7 +2,8 @@
 
 Create Invoice (sales), Register Payment, Reverse (credit note) and Return already open
 a
-popup: a Backdate section is added there, pre-filled from the backdated source. Create
+popup: a required Backdate section is added there (always shown to Back Date Entries
+users), pre-filled from the source when it is backdated. Create
 Bill
 (purchases) opens no popup, so jin.backdate.prompt asks first. What the user enters goes
 to
@@ -20,7 +21,12 @@ class BackdateWizardMixin(models.AbstractModel):
     _name = "jin.backdate.wizard.mixin"
     _description = "Back Date Entries: backdate asked in a popup"
 
-    jin_backdate_show = fields.Boolean(compute="_compute_jin_backdate_show")
+    # Backdating is mandatory while this module is installed (migration round): every
+    # popup asks for it, pre-filled when the source document is backdated. Users outside
+    # the Back Date Entries group do not see the section (view groups) and
+    # _jin_backdate_context() then passes nothing. A plain default, not a compute: a
+    # compute without dependencies is not run when the popup opens (it stayed False).
+    jin_backdate_show = fields.Boolean(default=True)
     jin_backdate = fields.Datetime(
         string="Backdate To",
         compute="_compute_jin_backdate_defaults",
@@ -33,7 +39,9 @@ class BackdateWizardMixin(models.AbstractModel):
         store=True,
         readonly=False,
     )
-    jin_backdate_from = fields.Date(compute="_compute_jin_backdate_show")
+    jin_backdate_from = fields.Date(
+        default=lambda self: self.env.company.jin_backdate_from
+    )
 
     def _jin_backdate_sources(self):
         """The documents the popup creates from (overridden per wizard)."""
@@ -45,12 +53,13 @@ class BackdateWizardMixin(models.AbstractModel):
             return sources.browse()
         return sources.filtered("jin_backdate")
 
-    def _compute_jin_backdate_show(self):
-        for wizard in self:
-            wizard.jin_backdate_show = bool(wizard._jin_backdated_sources())
-            wizard.jin_backdate_from = self.env.company.jin_backdate_from
+    # Field(s) of the popup that hold its source documents (set per popup). The
+    # pre-fill depends on them: without dependencies it is computed only when a popup
+    # is created on the server (jin.backdate.prompt), never when Odoo opens one in the
+    # browser, so Register Payment showed empty fields for a backdated invoice.
+    _jin_backdate_source_fields = ()
 
-    @api.depends()
+    @api.depends(lambda self: self._jin_backdate_source_fields)
     def _compute_jin_backdate_defaults(self):
         for wizard in self:
             backdated = wizard._jin_backdated_sources()
@@ -76,6 +85,7 @@ class BackdateWizardMixin(models.AbstractModel):
 class SaleAdvancePaymentInv(models.TransientModel):
     _name = "sale.advance.payment.inv"
     _inherit = ["sale.advance.payment.inv", "jin.backdate.wizard.mixin"]
+    _jin_backdate_source_fields = ("sale_order_ids",)
 
     def _jin_backdate_sources(self):
         return self.sale_order_ids
@@ -89,6 +99,7 @@ class SaleAdvancePaymentInv(models.TransientModel):
 class AccountPaymentRegister(models.TransientModel):
     _name = "account.payment.register"
     _inherit = ["account.payment.register", "jin.backdate.wizard.mixin"]
+    _jin_backdate_source_fields = ("line_ids",)
 
     def _jin_backdate_sources(self):
         return self.line_ids.move_id
@@ -105,6 +116,7 @@ class AccountPaymentRegister(models.TransientModel):
 class AccountMoveReversal(models.TransientModel):
     _name = "account.move.reversal"
     _inherit = ["account.move.reversal", "jin.backdate.wizard.mixin"]
+    _jin_backdate_source_fields = ("move_ids",)
 
     def _jin_backdate_sources(self):
         return self.move_ids
@@ -118,6 +130,7 @@ class AccountMoveReversal(models.TransientModel):
 class StockReturnPicking(models.TransientModel):
     _name = "stock.return.picking"
     _inherit = ["stock.return.picking", "jin.backdate.wizard.mixin"]
+    _jin_backdate_source_fields = ("picking_id",)
 
     def _jin_backdate_sources(self):
         return self.picking_id
@@ -131,6 +144,7 @@ class StockReturnPicking(models.TransientModel):
 class MrpProductionBackorder(models.TransientModel):
     _name = "mrp.production.backorder"
     _inherit = ["mrp.production.backorder", "jin.backdate.wizard.mixin"]
+    _jin_backdate_source_fields = ("mrp_production_ids",)
 
     def _jin_backdate_sources(self):
         return self.mrp_production_ids
@@ -155,6 +169,7 @@ class BackdatePrompt(models.TransientModel):
     _name = "jin.backdate.prompt"
     _inherit = "jin.backdate.wizard.mixin"
     _description = "Back Date Entries: ask the backdate"
+    _jin_backdate_source_fields = ("res_model", "res_ids")
 
     res_model = fields.Char(required=True)
     res_ids = fields.Char(required=True)

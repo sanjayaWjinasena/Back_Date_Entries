@@ -12,7 +12,7 @@
             </xpath>
             <xpath expr="//field[@name='requested_delivery_date']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
-                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries" required="1"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -32,7 +32,7 @@
             </xpath>
             <xpath expr="//field[@name='requested_date']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
-                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries" required="1"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -52,7 +52,7 @@
             </xpath>
             <xpath expr="//field[@name='pr_reference']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
-                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries" required="1"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -72,7 +72,7 @@
             </xpath>
             <xpath expr="//field[@name='material_request_ref']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
-                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries" required="1"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -92,7 +92,7 @@
             </xpath>
             <xpath expr="//field[@name='created_from_cp_no']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
-                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries" required="1"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -115,7 +115,7 @@
             </xpath>
             <xpath expr="//field[@name='voucher_date']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
-                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries" required="1"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -136,7 +136,7 @@
             <xpath expr="//field[@name='date']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
-                       readonly="state != 'draft'"/>
+                       readonly="state != 'draft'" required="not (state != 'draft')"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate" readonly="state != 'draft'"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
