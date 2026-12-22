@@ -12,7 +12,7 @@
             </xpath>
             <xpath expr="//field[@name='priority']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
-                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries" required="1"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -46,7 +46,7 @@
             <xpath expr="//sheet/group/group/field[@name='scheduled_date']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
-                       readonly="state != 'draft'"/>
+                       readonly="state != 'draft'" required="not (state != 'draft')"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate" readonly="state != 'draft'"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>

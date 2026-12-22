@@ -2,7 +2,8 @@
 
 Create Invoice (sales), Register Payment, Reverse (credit note) and Return already open
 a
-popup: a Backdate section is added there, pre-filled from the backdated source. Create
+popup: a required Backdate section is added there (always shown to Back Date Entries
+users), pre-filled from the source when it is backdated. Create
 Bill
 (purchases) opens no popup, so jin.backdate.prompt asks first. What the user enters goes
 to
@@ -46,8 +47,12 @@ class BackdateWizardMixin(models.AbstractModel):
         return sources.filtered("jin_backdate")
 
     def _compute_jin_backdate_show(self):
+        # Backdating is mandatory while this module is installed (migration round):
+        # every popup asks for it, pre-filled when the source document is backdated.
+        # Users outside the Back Date Entries group do not see the section (view
+        # groups) and _jin_backdate_context() then passes nothing.
         for wizard in self:
-            wizard.jin_backdate_show = bool(wizard._jin_backdated_sources())
+            wizard.jin_backdate_show = True
             wizard.jin_backdate_from = self.env.company.jin_backdate_from
 
     @api.depends()

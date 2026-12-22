@@ -13,7 +13,7 @@
             <xpath expr="//field[@name='origin']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
-                       readonly="state in ('done', 'cancel')"/>
+                       readonly="state in ('done', 'cancel')" required="not (state in ('done', 'cancel'))"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate" readonly="state in ('done', 'cancel')"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -47,7 +47,7 @@
             <xpath expr="//field[@name='origin']" position="after">
                 <field name="jin_backdate_from" invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
-                       readonly="state == 'done'"/>
+                       readonly="state == 'done'" required="not (state == 'done')"/>
                 <field name="jin_backdate_ref" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate" readonly="state == 'done'"/>
                 <field name="jin_backdate_entered_on" invisible="not jin_backdated"/>
@@ -77,7 +77,7 @@
             <xpath expr="//field[@name='inventory_date']" position="after">
                 <field name="jin_backdate_from" column_invisible="1"/>
                 <field name="jin_backdate" widget="jin_backdate" optional="show"
-                       groups="Jinasena_Back_Date_Entries.group_back_date_entries"/>
+                       groups="Jinasena_Back_Date_Entries.group_back_date_entries" required="inventory_quantity_set"/>
                 <field name="jin_backdate_ref" optional="show" groups="Jinasena_Back_Date_Entries.group_back_date_entries"
                        required="jin_backdate"/>
             </xpath>
