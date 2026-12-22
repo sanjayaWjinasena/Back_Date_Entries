@@ -21,7 +21,12 @@ class BackdateWizardMixin(models.AbstractModel):
     _name = "jin.backdate.wizard.mixin"
     _description = "Back Date Entries: backdate asked in a popup"
 
-    jin_backdate_show = fields.Boolean(compute="_compute_jin_backdate_show")
+    # Backdating is mandatory while this module is installed (migration round): every
+    # popup asks for it, pre-filled when the source document is backdated. Users outside
+    # the Back Date Entries group do not see the section (view groups) and
+    # _jin_backdate_context() then passes nothing. A plain default, not a compute: a
+    # compute without dependencies is not run when the popup opens (it stayed False).
+    jin_backdate_show = fields.Boolean(default=True)
     jin_backdate = fields.Datetime(
         string="Backdate To",
         compute="_compute_jin_backdate_defaults",
@@ -34,7 +39,9 @@ class BackdateWizardMixin(models.AbstractModel):
         store=True,
         readonly=False,
     )
-    jin_backdate_from = fields.Date(compute="_compute_jin_backdate_show")
+    jin_backdate_from = fields.Date(
+        default=lambda self: self.env.company.jin_backdate_from
+    )
 
     def _jin_backdate_sources(self):
         """The documents the popup creates from (overridden per wizard)."""
@@ -45,15 +52,6 @@ class BackdateWizardMixin(models.AbstractModel):
         if "jin_backdate" not in sources._fields:
             return sources.browse()
         return sources.filtered("jin_backdate")
-
-    def _compute_jin_backdate_show(self):
-        # Backdating is mandatory while this module is installed (migration round):
-        # every popup asks for it, pre-filled when the source document is backdated.
-        # Users outside the Back Date Entries group do not see the section (view
-        # groups) and _jin_backdate_context() then passes nothing.
-        for wizard in self:
-            wizard.jin_backdate_show = True
-            wizard.jin_backdate_from = self.env.company.jin_backdate_from
 
     @api.depends()
     def _compute_jin_backdate_defaults(self):
