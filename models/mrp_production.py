@@ -103,17 +103,8 @@ class MrpProduction(models.Model):
                 )
         return productions
 
-    def button_scrap(self):
-        # Scrap from a backdated MO: the scrap dialog opens with its backdate filled in.
-        res = super().button_scrap()
-        value = self.sudo().jin_backdate
-        if value and self.env.user.has_group(GROUP) and isinstance(res, dict):
-            res["context"] = dict(
-                res.get("context") or {},
-                default_jin_backdate=to_ctx(value),
-                default_jin_backdate_ref=self.sudo().jin_backdate_ref,
-            )
-        return res
+    # Scrap from a backdated MO: the scrap dialog's Backdate To / Reference start empty
+    # like every backdate popup (user, 1 Jan 2027); they used to be copied from the MO.
 
     def button_mark_done(self):
         plain, groups = self._jin_group_by_backdate()
