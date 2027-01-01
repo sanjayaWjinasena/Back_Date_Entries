@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 import pytz
+from lxml import etree
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
@@ -73,6 +74,38 @@ class BackdateMixin(models.AbstractModel):
     jin_backdate_from = fields.Date(
         string="Backdating Allowed From", compute="_compute_jin_backdate_from"
     )
+
+    @api.model
+    def get_view(self, view_id=None, view_type="form", **options):
+        """Backdate To is required only while it can be edited (user: repair fix, .31).
+
+        Other modules lock whole forms in their _get_view (Fix-repair: repair
+        quotations and transfers, locked tickets) by extending every field's
+        readonly. A required Backdate To that is readonly cannot be filled and
+        blocks saving, so its required is rebuilt here from the final readonly:
+        get_view runs after every _get_view override, whatever the module order.
+        """
+        result = super().get_view(view_id, view_type, **options)
+        if 'name="jin_backdate"' not in result.get("arch", ""):
+            return result
+        node = etree.fromstring(result["arch"])
+        fields_ = node.xpath(
+            "//field[@name='jin_backdate'][@readonly][@required][not(ancestor::field)]"
+        )
+        for field in fields_:
+            required = field.get("required")
+            if required in ("0", "False", "false"):
+                continue
+            editable = f"not ({field.get('readonly')})"
+            field.set(
+                "required",
+                editable
+                if required in ("1", "True", "true")
+                else f"({required}) and {editable}",
+            )
+        if fields_:
+            result["arch"] = etree.tostring(node, encoding="unicode")
+        return result
 
     @api.depends_context("company")
     def _compute_jin_backdate_from(self):
