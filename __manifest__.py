@@ -1,6 +1,6 @@
 {
     "name": "Jinasena Back Date Entries",
-    "version": "17.0.1.0.29",
+    "version": "17.0.1.0.30",
     "summary": (
         "Backdate transactions for the opening-balance load, mark "
         "them and renumber in date order"
