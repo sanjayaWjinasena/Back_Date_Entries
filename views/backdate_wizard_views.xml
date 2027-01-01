@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- The Backdate section, shown and required in each popup (jin_backdate_show is always
-         True while the module is installed); pre-filled when the source is backdated -->
+         True while the module is installed); it starts empty: the user enters it each time -->
 
     <record id="view_sale_advance_payment_inv_backdate" model="ir.ui.view">
         <field name="name">sale.advance.payment.inv.form.jinasena.backdate</field>
@@ -112,8 +112,8 @@
             <form string="Backdate">
                 <field name="jin_backdate_show" invisible="1"/>
                 <field name="jin_backdate_from" invisible="1"/>
-                <p class="text-muted">The source document is backdated. Choose the date and the
-                    old ERP reference for the documents created now.</p>
+                <p class="text-muted">Enter the date and the old ERP reference for the documents
+                    created now.</p>
                 <group>
                     <field name="jin_backdate" widget="jin_backdate" required="1"/>
                     <field name="jin_backdate_ref" required="1"/>
